@@ -1,0 +1,36 @@
+# AWS credentials & local secrets (KHÔNG BAO GIỜ commit lên Git)
+.aws/
+*.pem
+*.key
+.env
+.env.*
+credentials.csv
+
+# Python / Lambda build artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+dist/
+build/
+*.zip
+
+# Node / Web
+node_modules/
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.tmp
+.vscode/
+.idea/
+
+# Local report export helpers & scratch files
+*.docx
+TAO_FILE_WORD.bat
+scripts/build_week1_word.py
+docs/HUONG-DAN-TU-LAM-TUAN-1.md
+evidence/week1/architecture.drawio.png
+week1-website-copy-paste.txt

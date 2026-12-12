@@ -1,0 +1,144 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Week 1 Foundation Stack for SRE SLO Monitoring Project on AWS Learner Lab.
+  Provisions a tagged S3 artifacts bucket and SNS alert topic without creating any IAM roles/users
+  (100% compliant with AWS Learner Lab LabRole constraints).
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project & Tagging Configuration
+        Parameters:
+          - ProjectName
+          - Owner
+          - Environment
+      - Label:
+          default: Alerting Configuration
+        Parameters:
+          - AlertEmail
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: sre-slo-monitoring
+    AllowedPattern: '^[a-z0-9-]+$'
+    ConstraintDescription: Must contain only lowercase letters, numbers, and hyphens (required for S3 bucket naming).
+    Description: Short project identifier used for resource naming and the mandatory Project tag.
+
+  Owner:
+    Type: String
+    Default: NguyenLeMinhHien-24110015
+    MinLength: 2
+    MaxLength: 64
+    Description: Student name(s) or group ID used for the mandatory Owner tag.
+
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Deployment environment tag.
+
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional email address to subscribe to the SLO Alert SNS Topic (leave blank to skip subscription).
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+
+Resources:
+  # 1. Foundation S3 Bucket for CloudFormation templates, Lambda packages, and SLO artifacts
+  ArtifactsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-artifacts-${AWS::AccountId}-${AWS::Region}'
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldArtifactVersions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week1-Foundation
+
+  # 2. Foundation SNS Topic for CloudWatch SLO Burn-rate Alarms (used in Week 2-3)
+  SloAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub '${ProjectName}-slo-alerts-${Environment}'
+      DisplayName: !Sub 'SLO Alerts (${Environment})'
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week1-Foundation
+
+  # 3. Optional Email Subscription to SNS Topic
+  SloAlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref SloAlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+Outputs:
+  AccountId:
+    Description: AWS Account ID where the foundation stack is deployed
+    Value: !Ref AWS::AccountId
+
+  Region:
+    Description: AWS Region where the foundation stack is deployed
+    Value: !Ref AWS::Region
+
+  ArtifactsBucketName:
+    Description: S3 Bucket name for storing IaC templates and Lambda deployment packages
+    Value: !Ref ArtifactsBucket
+    Export:
+      Name: !Sub '${ProjectName}-${Environment}-ArtifactsBucketName'
+
+  ArtifactsBucketArn:
+    Description: ARN of the foundation S3 Artifacts Bucket
+    Value: !GetAtt ArtifactsBucket.Arn
+    Export:
+      Name: !Sub '${ProjectName}-${Environment}-ArtifactsBucketArn'
+
+  SloAlertTopicArn:
+    Description: ARN of the SNS Topic for SLO burn-rate notifications
+    Value: !Ref SloAlertTopic
+    Export:
+      Name: !Sub '${ProjectName}-${Environment}-SloAlertTopicArn'
+
+  ExpectedLabRoleArn:
+    Description: Pre-existing AWS Learner Lab IAM Role ARN to reuse in Week 2+ Lambda stacks (no custom IAM roles created)
+    Value: !Sub 'arn:aws:iam::${AWS::AccountId}:role/LabRole'
