@@ -1,0 +1,143 @@
+<mxfile host="app.diagrams.net" modified="2026-12-11T06:00:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="sre-slo-arch-v1" name="Phase 1 - SRE SLO Monitoring Architecture">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title Banner -->
+        <mxCell id="title" value="SRE Program Based on SLOs — Phase 1 Architecture (AWS Learner Lab)" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=18;fontStyle=1;fontColor=#1A237E;" vertex="1" parent="1">
+          <mxGeometry x="220" y="15" width="760" height="35" as="geometry" />
+        </mxCell>
+
+        <!-- External / Developer Side -->
+        <mxCell id="dev_box" value="Developer / SRE Student&#xa;&amp; Git Repository" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECEFF1;strokeColor=#455A64;strokeWidth=2;fontStyle=1;fontSize=12;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="30" y="80" width="190" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="git_repo" value="Git Repo (GitHub)&#xa;- infra/foundation.yaml&#xa;- infra/monitoring.yaml&#xa;- src/sample_app.py&#xa;- docs/slo-design.md" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#546E7A;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="45" y="130" width="160" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- Traffic / User Box -->
+        <mxCell id="client_box" value="Simulated Users /&#xa;Traffic Generator&#xa;(Normal + Fault/Latency Injection)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#1565C0;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="340" width="190" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- On-Call Engineer / Email -->
+        <mxCell id="oncall_box" value="On-Call / Student Email&#xa;(SNS Email Subscriber)&#xa;- Fast Burn: Critical Page&#xa;- Slow Burn: Warning Ticket" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE4EC;strokeColor=#AD1457;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="30" y="510" width="190" height="105" as="geometry" />
+        </mxCell>
+
+        <!-- AWS Cloud Boundary -->
+        <mxCell id="aws_cloud" value="AWS Cloud — Learner Lab Account (Region: us-east-1 / us-west-2) | Mandatory Tags: Project, Owner, Environment" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFDE7;strokeColor=#F57F17;strokeWidth=2;dashed=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fontStyle=1;fontSize=12;fontColor=#E65100;" vertex="1" parent="1">
+          <mxGeometry x="260" y="70" width="900" height="630" as="geometry" />
+        </mxCell>
+
+        <!-- IaC & Foundation Layer -->
+        <mxCell id="iac_group" value="IaC, Identity &amp; Foundation Layer (Week 1 Setup)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#7B1FA2;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontStyle=1;fontSize=11;fontColor=#4A148C;" vertex="1" parent="1">
+          <mxGeometry x="285" y="110" width="850" height="145" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cfn" value="AWS CloudFormation&#xa;(IaC Stacks)&#xa;- sre-slo-foundation (W1)&#xa;- sre-slo-monitoring (W2-3)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1BEE7;strokeColor=#6A1B9A;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="310" y="148" width="210" height="88" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s3" value="Amazon S3&#xa;(Artifacts Bucket)&#xa;- Encrypted (AES256)&#xa;- Block Public Access&#xa;- Tags: Project, Owner" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C8E6C9;strokeColor=#2E7D32;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="560" y="148" width="190" height="88" as="geometry" />
+        </mxCell>
+
+        <mxCell id="iam_labrole" value="IAM: LabRole (Pre-existing)&#xa;- No custom IAM created&#xa;- Shared execution role&#xa;  for Lambda functions" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFCDD2;strokeColor=#C62828;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="785" y="148" width="185" height="88" as="geometry" />
+        </mxCell>
+
+        <mxCell id="vpc_note" value="Default VPC&#xa;(Verified W1)&#xa;Serverless design:&#xa;No NAT GW cost" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2F1;strokeColor=#00695C;strokeWidth=1.5;fontStyle=1;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="995" y="148" width="125" height="88" as="geometry" />
+        </mxCell>
+
+        <!-- Application Layer -->
+        <mxCell id="app_group" value="Sample Application Layer (Week 2 Implementation)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#EF6C00;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontStyle=1;fontSize=11;fontColor=#E65100;" vertex="1" parent="1">
+          <mxGeometry x="285" y="280" width="330" height="175" as="geometry" />
+        </mxCell>
+
+        <mxCell id="lambda_app" value="AWS Lambda — Sample App&#xa;(Python / Function URL or Invoke)&#xa;- Uses LabRole&#xa;- Normal / Error / High-Latency modes&#xa;- Emits structured logs &amp; EMF/Custom Metrics" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE0B2;strokeColor=#E65100;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="305" y="320" width="290" height="115" as="geometry" />
+        </mxCell>
+
+        <!-- Observability & SLO Layer -->
+        <mxCell id="obs_group" value="Observability, SLO Evaluation &amp; Alerting Layer (CloudWatch + SNS)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8EAF6;strokeColor=#283593;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontStyle=1;fontSize=11;fontColor=#1A237E;" vertex="1" parent="1">
+          <mxGeometry x="645" y="280" width="490" height="395" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cw_metrics" value="CloudWatch Metrics &amp; Logs&#xa;- Standard: Invocations, Errors, Duration&#xa;- Custom SLI: GoodRequests, TotalRequests,&#xa;  LatencyUnder500ms" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#C5CAE9;strokeColor=#303F9F;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="670" y="320" width="225" height="105" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cw_dashboard" value="CloudWatch Dashboard&#xa;- Availability SLI vs 99.9% SLO&#xa;- Latency SLI vs 99.0% (&lt;=500ms)&#xa;- Error Budget Remaining (%)&#xa;- Burn-rate Trends" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#BBDEFB;strokeColor=#1976D2;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="920" y="320" width="195" height="105" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cw_alarms" value="CloudWatch Burn-rate Alarms (Metric Math)&#xa;- Fast Burn (Critical): 14.4x (1h &amp; 5m windows)&#xa;- Slow Burn (Warning): 6x (6h &amp; 30m windows)&#xa;- Latency SLO Burn Alarm" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFECB3;strokeColor=#FF8F00;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="670" y="455" width="445" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sns_topic" value="Amazon SNS Topic (Created in Week 1 Foundation)&#xa;sre-slo-monitoring-slo-alerts-dev&#xa;- Tags: Project, Owner, Environment" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8BBD0;strokeColor=#C2185B;strokeWidth=2;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="670" y="575" width="445" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- Future Roadmap Note -->
+        <mxCell id="roadmap_box" value="Phase 2-3 Evolution Path (Reuse Phase 1 IaC):&#xa;• Phase 2: Scheduled Lambda -&gt; Automated Error Budget Reports (S3/SNS)&#xa;• Phase 3: Budget Exhausted -&gt; Release-Freeze Policy Gate" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAFAFA;strokeColor=#757575;strokeWidth=1.5;dashed=1;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="285" y="485" width="330" height="190" as="geometry" />
+        </mxCell>
+
+        <!-- Connectors -->
+        <mxCell id="e1" value="Deploy IaC" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#455A64;" edge="1" parent="1" source="git_repo" target="cfn">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e2" value="Provisions" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;strokeColor=#6A1B9A;" edge="1" parent="1" source="cfn" target="s3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e3" value="Assigns LabRole" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;strokeColor=#C62828;dashed=1;" edge="1" parent="1" source="iam_labrole" target="lambda_app">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="878" y="265" />
+              <mxPoint x="450" y="265" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e4" value="Requests" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#1565C0;" edge="1" parent="1" source="client_box" target="lambda_app">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e5" value="Metrics &amp; Logs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#E65100;" edge="1" parent="1" source="lambda_app" target="cw_metrics">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e6" value="Visualize" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=1.5;strokeColor=#1976D2;" edge="1" parent="1" source="cw_metrics" target="cw_dashboard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e7" value="Metric Math" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#FF8F00;" edge="1" parent="1" source="cw_metrics" target="cw_alarms">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e8" value="ALARM Trigger" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#C2185B;" edge="1" parent="1" source="cw_alarms" target="sns_topic">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e9" value="Email Notification" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#AD1457;" edge="1" parent="1" source="sns_topic" target="oncall_box">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="640" y="612" />
+              <mxPoint x="640" y="715" />
+              <mxPoint x="125" y="715" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
