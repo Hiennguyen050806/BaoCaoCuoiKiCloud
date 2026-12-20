@@ -40,10 +40,11 @@ Dự án xây dựng bộ mẫu giám sát (**Monitoring Template**) theo triế
 │   ├── architecture.drawio        # File sơ đồ kiến trúc mở trực tiếp bằng diagrams.net / draw.io
 │   ├── architecture.md            # Mô tả kiến trúc, sơ đồ Mermaid và phân tích thiết kế
 │   ├── slo-design-v1.md           # Tài liệu đặc tả SLI/SLO/Error Budget/Burn-rate (bản v1)
-│   └── week1-report.md            # Báo cáo tiến độ Tuần 1 kèm worklog, minh chứng & kế hoạch Tuần 2
+│   ├── week1-report.md            # Báo cáo tiến độ Tuần 1 kèm worklog, minh chứng & kế hoạch Tuần 2
+│   └── week2-report.md            # Báo cáo tiến độ Tuần 2 kèm kết quả kiểm thử AWS & 8 ảnh minh chứng
 ├── evidence/
 │   ├── week1/                     # 7 ảnh chụp minh chứng thực thi Tuần 1
-│   └── week2/                     # Ảnh chụp minh chứng thực thi Tuần 2 (Deploy, Test, Alarms, Dashboard, Cost)
+│   └── week2/                     # 8 ảnh chụp minh chứng thực thi Tuần 2 (Deploy, Test, Alarms, SNS, Dashboard, Cost)
 └── README.md
 ```
 

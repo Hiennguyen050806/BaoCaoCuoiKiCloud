@@ -1,16 +1,13 @@
 # Minh chứng thực thi — Tuần 2 (Core Implementation & Component Testing)
 
-Toàn bộ ảnh chụp màn hình AWS Console / Terminal của Tuần 2 **BẮT BUỘC** chụp toàn màn hình (không cắt/chỉnh sửa) để hiển thị rõ 3 thông tin theo Rubric:
-1. **Account ID** (`4608-2537-8395` góc trên phải AWS Console hoặc output `aws sts get-caller-identity`).
-2. **Region** (`us-east-1` — US East / N. Virginia).
-3. **Ngày / Giờ thực hiện** (đồng hồ góc dưới phải taskbar Windows hoặc output `date`).
+Toàn bộ 8 ảnh chụp dưới đây được chụp trực tiếp từ tài khoản AWS Learner Lab **`4608-2537-8395`** (`us-east-1` — US East / N. Virginia) vào ngày **20/12/2026**, không cắt sửa thông tin tài khoản/region.
 
-## Danh sách 8 ảnh minh chứng Tuần 2 cần lưu vào thư mục này
-1. `01-cfn-monitoring-stack-complete.jpg` — CloudFormation stack `sre-slo-monitoring` ở trạng thái `CREATE_COMPLETE` (tab **Resources** hoặc **Outputs**).
-2. `02-lambda-config-labrole-tags.jpg` — Lambda `sre-slo-monitoring-sample-app-dev` hiển thị Execution Role là **`LabRole`** và 5 tags (`Project`, `Owner`, `Environment`, `ManagedBy`, `Phase`).
-3. `03-lambda-test-baseline-emf.jpg` — Kết quả test kịch bản bình thường (`normal`) và log CloudWatch (`/aws/lambda/sre-slo-monitoring-sample-app-dev`) thấy JSON **CloudWatch EMF** (`Namespace: SRE/SampleApp`).
-4. `04-fault-injection-terminal.jpg` — Terminal AWS Learner Lab chạy kịch bản tiêm lỗi (`error` — 25% lỗi) và tiêm độ trễ (`latency` — 50% > 500ms), hiển thị rõ `aws sts get-caller-identity`, thời gian và response.
-5. `05-cloudwatch-alarms-triggered.jpg` — CloudWatch → Alarms hiển thị các Multi-Window Burn-rate Alarms (Metric + Composite Alarms) chuyển sang trạng thái đỏ **`In alarm`**.
-6. `06-sns-email-alert-received.jpg` — Hộp thư Gmail nhận Email cảnh báo thật từ Amazon SNS (`ALARM: "sre-slo-monitoring-avail-fast-burn-critical-dev"` / latency alarm).
-7. `07-cloudwatch-slo-dashboard.jpg` — CloudWatch Dashboard `sre-slo-monitoring-slo-dashboard-dev` hiển thị trực quan Availability SLI, Availability Burn-rate (>= 14.4x), Latency SLI/p95/p99 (> 500ms) và Request Outcomes.
-8. `08-cost-billing-and-cleanup-week2.jpg` — Ngân sách AWS Academy Learner Lab (`Used $... of $50`) cuối phiên Tuần 2 và trạng thái tài nguyên/cleanup.
+## Danh sách 8 ảnh minh chứng Tuần 2
+1. `01-cfn-monitoring-stack-complete.jpg` — CloudFormation stack `sre-slo-monitoring` đạt `CREATE_COMPLETE` lúc `2026-12-20 14:39:38 UTC+0700` với đầy đủ **12 tài nguyên** (song song với stack Tuần 1 `sre-slo-foundation`).
+2. `02-lambda-config-labrole-tags.png` — Lambda `sre-slo-monitoring-sample-app-dev` (Configuration → Tags) hiển thị đầy đủ 5 user-defined tags (`Project=sre-slo-monitoring`, `Owner=NguyenLeMinhHien-24110015`, `Environment=dev`, `ManagedBy=CloudFormation`, `Phase=Week2-CoreMonitoring`) cùng 3 tags hệ thống của CloudFormation.
+3. `03-lambda-test-baseline-emf.png` — CloudWatch Log group `/aws/lambda/sre-slo-monitoring-sample-app-dev` (timestamp `2026-12-20T07:43:44.478Z`) hiển thị JSON **CloudWatch EMF** xuất 6 custom SLI metrics vào Namespace `SRE/SampleApp`; thanh Alarms hiển thị `0 In alarm, 9 OK` ở trạng thái baseline.
+4. `04-fault-injection-terminal.jpg` — AWS CloudShell (`us-east-1`) chạy `bash scripts/run_week2_tests.sh`, hiển thị `aws sts get-caller-identity` (`Account: 460825378395`), timestamp `2026-12-20 07:48:52 UTC`, 10/20 request tiêm độ trễ `750.12–750.16ms` (`within_slo: false`) và 10/20 request bình thường `60.11–60.14ms` (`within_slo: true`).
+5. `05-cloudwatch-alarms-triggered.jpg` — CloudWatch → Alarms (9) hiển thị **7/9 alarms chuyển sang `In alarm`** lúc `07:49:42–07:50:36 UTC` (14:49–14:50 UTC+0700), bao gồm cả **3 Composite Alarms** (`avail-fast-burn-critical-dev`, `avail-slow-burn-warning-dev`, `latency-fast-burn-critical-dev`) với `Actions enabled`.
+6. `06-sns-email-alert-received.jpg` — Hộp thư Gmail (`hien05082006@gmail.com`) nhận email cảnh báo thật từ `SLO Alerts (dev) <no-reply@sns.amazonaws.com>` lúc `14:50` (`07:50:36 UTC`) cho Composite Alarm `sre-slo-monitoring-latency-fast-burn-critical-dev` (`OK -> ALARM`, Account `460825378395`).
+7. `07-cloudwatch-slo-dashboard.jpg` — CloudWatch Dashboard `sre-slo-monitoring-slo-dashboard-dev` hiển thị 6 alarm đỏ, Availability SLI tụt dưới `99.9%`, Availability Burn-rate vọt lên `125x` (vượt ngưỡng `14.4x`), Latency SLI tụt xuống `75%` với Latency Burn-rate đạt `25x` (vượt `14.4x`), và Lambda Duration `p95/p99` đạt `751.2 ms` (vượt `500 ms`).
+8. `08-cost-billing-and-cleanup-week2.jpg` — AWS Console Home (`4608-2537-8395`, `us-east-1`) hiển thị mục **Cost and usage**: `Current month: $0.00`, `Forecasted month end: $0.00`.
