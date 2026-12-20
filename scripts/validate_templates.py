@@ -3,11 +3,19 @@
 Validate CloudFormation templates in infra/ against syntax and AWS Learner Lab guardrails:
   1. Valid YAML with CloudFormation intrinsic functions (!Ref, !Sub, !GetAtt, !Not, !Equals, ...)
   2. No custom IAM Role/User/Policy creation (must reuse pre-existing LabRole)
-  3. Mandatory Project and Owner tags on taggable resources (S3 Bucket, SNS Topic, etc.)
+  3. Mandatory Project and Owner tags on taggable resources
+  4. Lambda inline ZipFile <= 4096 bytes, valid Python syntax, and uses LabRole
+  5. CloudWatch Metric Math Alarm rules (exactly one ReturnData=true)
+  6. CloudWatch Dashboard JSON validity (after substituting ${...} template placeholders)
 """
 
-from pathlib import Path
+from __future__ import annotations
+
+import json
+import re
 import sys
+from pathlib import Path
+
 import yaml
 
 
@@ -23,7 +31,9 @@ TAGGABLE_RESOURCE_TYPES = {
     "AWS::S3::Bucket",
     "AWS::SNS::Topic",
     "AWS::Lambda::Function",
+    "AWS::Logs::LogGroup",
     "AWS::CloudWatch::Alarm",
+    "AWS::CloudWatch::CompositeAlarm",
 }
 
 REQUIRED_TAGS = {"Project", "Owner"}
@@ -42,6 +52,18 @@ def _cfn_tag_constructor(loader: yaml.SafeLoader, suffix: str, node: yaml.Node):
 
 
 CloudFormationLoader.add_multi_constructor("!", _cfn_tag_constructor)
+
+
+def _extract_sub_string(value) -> str | None:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict) and "Fn::Sub" in value:
+        sub = value["Fn::Sub"]
+        if isinstance(sub, str):
+            return sub
+        if isinstance(sub, list) and sub and isinstance(sub[0], str):
+            return sub[0]
+    return None
 
 
 def validate_template(path: Path) -> list[str]:
@@ -69,6 +91,8 @@ def validate_template(path: Path) -> list[str]:
             continue
 
         res_type = res.get("Type", "")
+        props = res.get("Properties", {}) or {}
+
         if res_type in FORBIDDEN_IAM_TYPES:
             errors.append(
                 f"{path}: Resource '{logical_id}' uses forbidden type '{res_type}' "
@@ -76,7 +100,6 @@ def validate_template(path: Path) -> list[str]:
             )
 
         if res_type in TAGGABLE_RESOURCE_TYPES:
-            props = res.get("Properties", {}) or {}
             tags = props.get("Tags", []) or []
             tag_keys = {t.get("Key") for t in tags if isinstance(t, dict)}
             missing = REQUIRED_TAGS - tag_keys
@@ -84,6 +107,54 @@ def validate_template(path: Path) -> list[str]:
                 errors.append(
                     f"{path}: Resource '{logical_id}' ({res_type}) missing required tags: {sorted(missing)}."
                 )
+
+        if res_type == "AWS::Lambda::Function":
+            role_str = _extract_sub_string(props.get("Role")) or ""
+            if "LabRole" not in role_str:
+                errors.append(
+                    f"{path}: Lambda '{logical_id}' Role must reference Learner Lab LabRole (got: {role_str!r})."
+                )
+            zip_code = (props.get("Code") or {}).get("ZipFile")
+            if isinstance(zip_code, str):
+                byte_len = len(zip_code.encode("utf-8"))
+                if byte_len > 4096:
+                    errors.append(
+                        f"{path}: Lambda '{logical_id}' ZipFile exceeds 4096-byte CloudFormation limit ({byte_len} bytes)."
+                    )
+                try:
+                    compile(zip_code, f"{path}:{logical_id}:ZipFile", "exec")
+                except SyntaxError as exc:
+                    errors.append(f"{path}: Lambda '{logical_id}' ZipFile Python syntax error: {exc}")
+
+        if res_type == "AWS::CloudWatch::Alarm" and "Metrics" in props:
+            metrics = props["Metrics"] or []
+            return_true = [m.get("Id") for m in metrics if isinstance(m, dict) and m.get("ReturnData") is True]
+            if len(return_true) != 1:
+                errors.append(
+                    f"{path}: Alarm '{logical_id}' with Metric Math must have exactly 1 ReturnData=true (found {return_true})."
+                )
+            for forbidden in ("MetricName", "Namespace", "Statistic", "Period"):
+                if forbidden in props:
+                    errors.append(
+                        f"{path}: Alarm '{logical_id}' cannot combine top-level '{forbidden}' with 'Metrics'."
+                    )
+
+        if res_type == "AWS::CloudWatch::Dashboard":
+            if "Tags" in props:
+                errors.append(f"{path}: AWS::CloudWatch::Dashboard '{logical_id}' does not support Tags property.")
+            body_raw = _extract_sub_string(props.get("DashboardBody"))
+            if body_raw is None:
+                errors.append(f"{path}: Dashboard '{logical_id}' missing string/Fn::Sub DashboardBody.")
+            else:
+                # Replace numeric-looking placeholders with 500 and others with dummy strings for JSON check
+                substituted = re.sub(r"\$\{LatencyThresholdMs\}", "500", body_raw)
+                substituted = re.sub(r"\$\{[^}]+\}", "placeholder", substituted)
+                try:
+                    parsed = json.loads(substituted)
+                    if "widgets" not in parsed or not isinstance(parsed["widgets"], list):
+                        errors.append(f"{path}: Dashboard '{logical_id}' JSON missing 'widgets' list.")
+                except json.JSONDecodeError as exc:
+                    errors.append(f"{path}: Dashboard '{logical_id}' invalid DashboardBody JSON: {exc}")
 
     return errors
 
@@ -103,7 +174,7 @@ def main() -> int:
         if tpl_errors:
             all_errors.extend(tpl_errors)
         else:
-            print(f"[PASS] {tpl.relative_to(repo_root)} (syntax + LabRole guardrail + required tags)")
+            print(f"[PASS] {tpl.relative_to(repo_root)} (syntax + LabRole + tags + alarms + dashboard JSON)")
 
     if all_errors:
         for err in all_errors:

@@ -1,0 +1,788 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Week 2 Core Observability-as-Code Stack for SRE SLO Monitoring on AWS Learner Lab.
+  Provisions a Sample Lambda Application (reusing LabRole, zero custom IAM), CloudWatch LogGroup,
+  Multi-Window Burn-rate Alarms (Metric Math + Composite Alarms wired to Week 1 SNS Topic via Fn::ImportValue),
+  and CloudWatch SLO Dashboard v1.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project & Foundation Stack Reference
+        Parameters:
+          - ProjectName
+          - Owner
+          - Environment
+      - Label:
+          default: SLO & Error Budget Parameters
+        Parameters:
+          - AvailabilityErrorBudget
+          - LatencyErrorBudget
+          - LatencyThresholdMs
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: sre-slo-monitoring
+    AllowedPattern: '^[a-z0-9-]+$'
+    Description: Must match ProjectName used in Week 1 stack (sre-slo-foundation) for Fn::ImportValue.
+
+  Owner:
+    Type: String
+    Default: NguyenLeMinhHien-24110015
+    MinLength: 2
+    MaxLength: 64
+    Description: Student name and ID used for mandatory Owner tag.
+
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Must match Environment used in Week 1 stack (sre-slo-foundation).
+
+  AvailabilityErrorBudget:
+    Type: Number
+    Default: 0.001
+    MinValue: 0.0001
+    MaxValue: 0.5
+    Description: Error budget fraction for Availability SLO (0.001 = 0.1% for 99.9% SLO).
+
+  LatencyErrorBudget:
+    Type: Number
+    Default: 0.01
+    MinValue: 0.0001
+    MaxValue: 0.5
+    Description: Error budget fraction for Latency SLO (0.01 = 1.0% for 99.0% SLO).
+
+  LatencyThresholdMs:
+    Type: Number
+    Default: 500
+    MinValue: 50
+    MaxValue: 10000
+    Description: Target response latency threshold in milliseconds for Latency SLI (default 500ms).
+
+Resources:
+  # 1. CloudWatch LogGroup with 7-day retention (cost control on Learner Lab)
+  SampleAppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${ProjectName}-sample-app-${Environment}'
+      RetentionInDays: 7
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  # 2. Sample Serverless Lambda Application (reuses pre-existing LabRole; zero custom IAM)
+  SampleAppFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: SampleAppLogGroup
+    Properties:
+      FunctionName: !Sub '${ProjectName}-sample-app-${Environment}'
+      Description: Sample app emitting CloudWatch EMF SLI metrics with normal/error/latency test modes
+      Runtime: python3.12
+      Handler: index.lambda_handler
+      Role: !Sub 'arn:aws:iam::${AWS::AccountId}:role/LabRole'
+      Timeout: 15
+      MemorySize: 128
+      Environment:
+        Variables:
+          SERVICE_NAME: !Sub '${ProjectName}-sample-app'
+          ENVIRONMENT: !Ref Environment
+          EMF_NAMESPACE: SRE/SampleApp
+          SLO_LATENCY_THRESHOLD_MS: !Sub '${LatencyThresholdMs}'
+          DEFAULT_MODE: normal
+          DEFAULT_LATENCY_MS: '60'
+      Code:
+        ZipFile: |
+          import json, os, random, time
+
+          THRESH = int(os.environ.get("SLO_LATENCY_THRESHOLD_MS", "500"))
+          SVC = os.environ.get("SERVICE_NAME", "sre-slo-monitoring-sample-app")
+          ENV = os.environ.get("ENVIRONMENT", "dev")
+          NS = os.environ.get("EMF_NAMESPACE", "SRE/SampleApp")
+
+          def emit_emf(is_good, latency_ms, mode, req_id):
+              is_fast = is_good and latency_ms <= THRESH
+              is_slow = is_good and latency_ms > THRESH
+              payload = {
+                  "_aws": {
+                      "Timestamp": int(time.time() * 1000),
+                      "CloudWatchMetrics": [{
+                          "Namespace": NS,
+                          "Dimensions": [["Service", "Environment"]],
+                          "Metrics": [
+                              {"Name": "TotalRequests", "Unit": "Count"},
+                              {"Name": "GoodRequests", "Unit": "Count"},
+                              {"Name": "BadRequests", "Unit": "Count"},
+                              {"Name": "FastRequests", "Unit": "Count"},
+                              {"Name": "SlowRequests", "Unit": "Count"},
+                              {"Name": "RequestLatencyMs", "Unit": "Milliseconds"},
+                          ],
+                      }],
+                  },
+                  "Service": SVC,
+                  "Environment": ENV,
+                  "RequestId": req_id,
+                  "Mode": mode,
+                  "TotalRequests": 1,
+                  "GoodRequests": 1 if is_good else 0,
+                  "BadRequests": 0 if is_good else 1,
+                  "FastRequests": 1 if is_fast else 0,
+                  "SlowRequests": 1 if is_slow else 0,
+                  "RequestLatencyMs": round(latency_ms, 2),
+              }
+              print(json.dumps(payload), flush=True)
+
+          def lambda_handler(event, context):
+              start = time.perf_counter()
+              ev = event if isinstance(event, dict) else {}
+              req_id = getattr(context, "aws_request_id", "local")
+              mode = str(ev.get("mode", os.environ.get("DEFAULT_MODE", "normal"))).lower()
+              err_rate = float(ev.get("error_rate", os.environ.get("DEFAULT_ERROR_RATE", "0.0")))
+              slow_rate = float(ev.get("slow_rate", os.environ.get("DEFAULT_SLOW_RATE", "0.0")))
+              base_ms = int(ev.get("latency_ms", os.environ.get("DEFAULT_LATENCY_MS", "60")))
+              raise_exc = bool(ev.get("raise_exception", True))
+
+              fail = (mode == "error") or (err_rate > 0 and random.random() < err_rate)
+              slow = (not fail) and ((mode == "latency") or (slow_rate > 0 and random.random() < slow_rate))
+
+              if slow:
+                  time.sleep(max(int(ev.get("latency_ms", 700)), THRESH + 100) / 1000.0)
+              elif not fail and base_ms > 0:
+                  time.sleep(min(base_ms, 400) / 1000.0)
+
+              elapsed_ms = (time.perf_counter() - start) * 1000.0
+              if fail:
+                  emit_emf(False, elapsed_ms, "error", req_id)
+                  if raise_exc:
+                      raise RuntimeError("Simulated 5xx error for SRE Availability SLO Burn-rate test")
+                  return {"statusCode": 500, "body": json.dumps({"status": "error", "latency_ms": round(elapsed_ms, 2)})}
+
+              emit_emf(True, elapsed_ms, "latency" if slow else "normal", req_id)
+              return {
+                  "statusCode": 200,
+                  "body": json.dumps({
+                      "status": "ok",
+                      "mode": "latency" if slow else "normal",
+                      "latency_ms": round(elapsed_ms, 2),
+                      "within_slo": elapsed_ms <= THRESH,
+                  }),
+              }
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  # =========================================================================
+  # 3. AVAILABILITY SLO (99.9%) MULTI-WINDOW BURN-RATE ALARMS
+  #    Fast Burn (Critical): 14.4x over 1h (Long) AND 5m (Short) -> 2% budget/1h
+  #    Slow Burn (Warning):  6.0x  over 6h (Long) AND 30m (Short) -> 5% budget/6h
+  # =========================================================================
+  AvailFastBurnLongAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-avail-fast-burn-1h-${Environment}'
+      AlarmDescription: Availability SLO (99.9%) Fast Burn >= 14.4x over 1-hour long window
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 14.4
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: m1
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref SampleAppFunction
+            Period: 3600
+            Stat: Sum
+        - Id: m2
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Invocations
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref SampleAppFunction
+            Period: 3600
+            Stat: Sum
+        - Id: e1
+          Expression: 'IF(m2 > 0, FILL(m1, 0) / m2, 0)'
+          Label: Availability Error Rate (1h)
+          ReturnData: false
+        - Id: e2
+          Expression: !Sub 'e1 / ${AvailabilityErrorBudget}'
+          Label: Availability Burn Rate (1h)
+          ReturnData: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  AvailFastBurnShortAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-avail-fast-burn-5m-${Environment}'
+      AlarmDescription: Availability SLO (99.9%) Fast Burn >= 14.4x over 5-minute short window
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 14.4
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: m1
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref SampleAppFunction
+            Period: 300
+            Stat: Sum
+        - Id: m2
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Invocations
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref SampleAppFunction
+            Period: 300
+            Stat: Sum
+        - Id: e1
+          Expression: 'IF(m2 > 0, FILL(m1, 0) / m2, 0)'
+          Label: Availability Error Rate (5m)
+          ReturnData: false
+        - Id: e2
+          Expression: !Sub 'e1 / ${AvailabilityErrorBudget}'
+          Label: Availability Burn Rate (5m)
+          ReturnData: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  AvailFastBurnCompositeAlarm:
+    Type: AWS::CloudWatch::CompositeAlarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-avail-fast-burn-critical-${Environment}'
+      AlarmDescription: '[CRITICAL] Availability SLO (99.9%) Fast Burn >= 14.4x confirmed on both 1h and 5m windows (2% error budget/hour).'
+      ActionsEnabled: true
+      AlarmRule: !Sub 'ALARM("${AvailFastBurnLongAlarm}") AND ALARM("${AvailFastBurnShortAlarm}")'
+      AlarmActions:
+        - Fn::ImportValue: !Sub '${ProjectName}-${Environment}-SloAlertTopicArn'
+      OKActions:
+        - Fn::ImportValue: !Sub '${ProjectName}-${Environment}-SloAlertTopicArn'
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  AvailSlowBurnLongAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-avail-slow-burn-6h-${Environment}'
+      AlarmDescription: Availability SLO (99.9%) Slow Burn >= 6.0x over 6-hour long window
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 6.0
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: m1
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref SampleAppFunction
+            Period: 21600
+            Stat: Sum
+        - Id: m2
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Invocations
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref SampleAppFunction
+            Period: 21600
+            Stat: Sum
+        - Id: e1
+          Expression: 'IF(m2 > 0, FILL(m1, 0) / m2, 0)'
+          Label: Availability Error Rate (6h)
+          ReturnData: false
+        - Id: e2
+          Expression: !Sub 'e1 / ${AvailabilityErrorBudget}'
+          Label: Availability Burn Rate (6h)
+          ReturnData: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  AvailSlowBurnShortAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-avail-slow-burn-30m-${Environment}'
+      AlarmDescription: Availability SLO (99.9%) Slow Burn >= 6.0x over 30-minute short window
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 6.0
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: m1
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref SampleAppFunction
+            Period: 1800
+            Stat: Sum
+        - Id: m2
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Invocations
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref SampleAppFunction
+            Period: 1800
+            Stat: Sum
+        - Id: e1
+          Expression: 'IF(m2 > 0, FILL(m1, 0) / m2, 0)'
+          Label: Availability Error Rate (30m)
+          ReturnData: false
+        - Id: e2
+          Expression: !Sub 'e1 / ${AvailabilityErrorBudget}'
+          Label: Availability Burn Rate (30m)
+          ReturnData: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  AvailSlowBurnCompositeAlarm:
+    Type: AWS::CloudWatch::CompositeAlarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-avail-slow-burn-warning-${Environment}'
+      AlarmDescription: '[WARNING] Availability SLO (99.9%) Slow Burn >= 6.0x confirmed on both 6h and 30m windows (5% error budget/6h).'
+      ActionsEnabled: true
+      AlarmRule: !Sub 'ALARM("${AvailSlowBurnLongAlarm}") AND ALARM("${AvailSlowBurnShortAlarm}")'
+      AlarmActions:
+        - Fn::ImportValue: !Sub '${ProjectName}-${Environment}-SloAlertTopicArn'
+      OKActions:
+        - Fn::ImportValue: !Sub '${ProjectName}-${Environment}-SloAlertTopicArn'
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  # =========================================================================
+  # 4. LATENCY SLO (99.0% <= 500ms) MULTI-WINDOW BURN-RATE ALARMS (EMF Metrics)
+  #    Fast Burn (Critical): 14.4x over 1h (Long) AND 5m (Short)
+  # =========================================================================
+  LatencyFastBurnLongAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-latency-fast-burn-1h-${Environment}'
+      AlarmDescription: !Sub 'Latency SLO (99.0% <= ${LatencyThresholdMs}ms) Fast Burn >= 14.4x over 1-hour long window'
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 14.4
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: m1
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: SRE/SampleApp
+              MetricName: SlowRequests
+              Dimensions:
+                - Name: Service
+                  Value: !Sub '${ProjectName}-sample-app'
+                - Name: Environment
+                  Value: !Ref Environment
+            Period: 3600
+            Stat: Sum
+        - Id: m2
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: SRE/SampleApp
+              MetricName: TotalRequests
+              Dimensions:
+                - Name: Service
+                  Value: !Sub '${ProjectName}-sample-app'
+                - Name: Environment
+                  Value: !Ref Environment
+            Period: 3600
+            Stat: Sum
+        - Id: e1
+          Expression: 'IF(m2 > 0, FILL(m1, 0) / m2, 0)'
+          Label: Slow Request Rate (1h)
+          ReturnData: false
+        - Id: e2
+          Expression: !Sub 'e1 / ${LatencyErrorBudget}'
+          Label: Latency Burn Rate (1h)
+          ReturnData: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  LatencyFastBurnShortAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-latency-fast-burn-5m-${Environment}'
+      AlarmDescription: !Sub 'Latency SLO (99.0% <= ${LatencyThresholdMs}ms) Fast Burn >= 14.4x over 5-minute short window'
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 14.4
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: m1
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: SRE/SampleApp
+              MetricName: SlowRequests
+              Dimensions:
+                - Name: Service
+                  Value: !Sub '${ProjectName}-sample-app'
+                - Name: Environment
+                  Value: !Ref Environment
+            Period: 300
+            Stat: Sum
+        - Id: m2
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: SRE/SampleApp
+              MetricName: TotalRequests
+              Dimensions:
+                - Name: Service
+                  Value: !Sub '${ProjectName}-sample-app'
+                - Name: Environment
+                  Value: !Ref Environment
+            Period: 300
+            Stat: Sum
+        - Id: e1
+          Expression: 'IF(m2 > 0, FILL(m1, 0) / m2, 0)'
+          Label: Slow Request Rate (5m)
+          ReturnData: false
+        - Id: e2
+          Expression: !Sub 'e1 / ${LatencyErrorBudget}'
+          Label: Latency Burn Rate (5m)
+          ReturnData: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  LatencyFastBurnCompositeAlarm:
+    Type: AWS::CloudWatch::CompositeAlarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-latency-fast-burn-critical-${Environment}'
+      AlarmDescription: !Sub '[CRITICAL] Latency SLO (99.0% <= ${LatencyThresholdMs}ms) Fast Burn >= 14.4x confirmed on both 1h and 5m windows.'
+      ActionsEnabled: true
+      AlarmRule: !Sub 'ALARM("${LatencyFastBurnLongAlarm}") AND ALARM("${LatencyFastBurnShortAlarm}")'
+      AlarmActions:
+        - Fn::ImportValue: !Sub '${ProjectName}-${Environment}-SloAlertTopicArn'
+      OKActions:
+        - Fn::ImportValue: !Sub '${ProjectName}-${Environment}-SloAlertTopicArn'
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: CloudFormation
+        - Key: Phase
+          Value: Week2-CoreMonitoring
+
+  # =========================================================================
+  # 5. CLOUDWATCH SLO DASHBOARD v1 (Observability-as-Code)
+  # =========================================================================
+  SloDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub '${ProjectName}-slo-dashboard-${Environment}'
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "text",
+              "x": 0,
+              "y": 0,
+              "width": 24,
+              "height": 2,
+              "properties": {
+                "markdown": "# Observability-as-Code: SRE SLO Dashboard (${Environment})\n**Availability SLO:** `99.9%` (Error Budget `0.1%` / 30d) | **Latency SLO:** `99.0% <= ${LatencyThresholdMs}ms` (Error Budget `1.0%` / 30d) | **Burn-rate Policy:** Fast Burn `14.4x` (1h & 5m, Critical) • Slow Burn `6.0x` (6h & 30m, Warning)"
+              }
+            },
+            {
+              "type": "alarm",
+              "x": 0,
+              "y": 2,
+              "width": 24,
+              "height": 3,
+              "properties": {
+                "title": "Multi-Window Burn-rate Alarm Status (Composite + Window Alarms)",
+                "alarms": [
+                  "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AvailFastBurnCompositeAlarm}",
+                  "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AvailSlowBurnCompositeAlarm}",
+                  "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${LatencyFastBurnCompositeAlarm}",
+                  "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AvailFastBurnShortAlarm}",
+                  "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${AvailFastBurnLongAlarm}",
+                  "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${LatencyFastBurnShortAlarm}"
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0,
+              "y": 5,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Availability SLI (%) vs 99.9% SLO Target (5m window)",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "yAxis": { "left": { "min": 0, "max": 100, "label": "%" } },
+                "metrics": [
+                  [ "AWS/Lambda", "Errors", "FunctionName", "${SampleAppFunction}", { "id": "m1", "stat": "Sum", "visible": false } ],
+                  [ "AWS/Lambda", "Invocations", "FunctionName", "${SampleAppFunction}", { "id": "m2", "stat": "Sum", "visible": false } ],
+                  [ { "expression": "IF(m2 > 0, (1 - FILL(m1, 0) / m2) * 100, 100)", "label": "Availability SLI (%)", "id": "e_avail", "color": "#2ca02c" } ]
+                ],
+                "annotations": {
+                  "horizontal": [
+                    { "label": "Availability SLO (99.9%)", "value": 99.9, "color": "#d62728" }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12,
+              "y": 5,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Availability Burn-rate (x) — Fast 14.4x / Slow 6.0x",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "metrics": [
+                  [ "AWS/Lambda", "Errors", "FunctionName", "${SampleAppFunction}", { "id": "m1", "stat": "Sum", "visible": false } ],
+                  [ "AWS/Lambda", "Invocations", "FunctionName", "${SampleAppFunction}", { "id": "m2", "stat": "Sum", "visible": false } ],
+                  [ { "expression": "IF(m2 > 0, (FILL(m1, 0) / m2) / ${AvailabilityErrorBudget}, 0)", "label": "Availability Burn Rate (5m)", "id": "e_br", "color": "#ff7f0e" } ]
+                ],
+                "annotations": {
+                  "horizontal": [
+                    { "label": "Fast Burn Critical (14.4x)", "value": 14.4, "color": "#d62728" },
+                    { "label": "Slow Burn Warning (6.0x)", "value": 6.0, "color": "#ffbb78" }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0,
+              "y": 11,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Latency SLI (% <= ${LatencyThresholdMs}ms) & Burn-rate (5m)",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "metrics": [
+                  [ "SRE/SampleApp", "SlowRequests", "Service", "${ProjectName}-sample-app", "Environment", "${Environment}", { "id": "m1", "stat": "Sum", "visible": false } ],
+                  [ "SRE/SampleApp", "TotalRequests", "Service", "${ProjectName}-sample-app", "Environment", "${Environment}", { "id": "m2", "stat": "Sum", "visible": false } ],
+                  [ { "expression": "IF(m2 > 0, (1 - FILL(m1, 0) / m2) * 100, 100)", "label": "Latency SLI (%)", "id": "e_lsli", "yAxis": "left", "color": "#1f77b4" } ],
+                  [ { "expression": "IF(m2 > 0, (FILL(m1, 0) / m2) / ${LatencyErrorBudget}, 0)", "label": "Latency Burn Rate (x)", "id": "e_lbr", "yAxis": "right", "color": "#d62728" } ]
+                ],
+                "annotations": {
+                  "horizontal": [
+                    { "label": "Latency SLO (99.0%)", "value": 99.0, "yAxis": "left", "color": "#2ca02c" },
+                    { "label": "Fast Burn Critical (14.4x)", "value": 14.4, "yAxis": "right", "color": "#d62728" }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12,
+              "y": 11,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Lambda Duration Percentiles (p50 / p95 / p99 ms) vs 500ms Threshold",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "metrics": [
+                  [ "AWS/Lambda", "Duration", "FunctionName", "${SampleAppFunction}", { "stat": "p50", "label": "p50 (ms)" } ],
+                  [ "...", { "stat": "p95", "label": "p95 (ms)" } ],
+                  [ "...", { "stat": "p99", "label": "p99 (ms)", "color": "#d62728" } ]
+                ],
+                "annotations": {
+                  "horizontal": [
+                    { "label": "SLO Threshold (${LatencyThresholdMs}ms)", "value": ${LatencyThresholdMs}, "color": "#d62728" }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0,
+              "y": 17,
+              "width": 24,
+              "height": 5,
+              "properties": {
+                "title": "Request Outcomes Breakdown (SRE/SampleApp EMF Metrics — 5m Sum)",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "metrics": [
+                  [ "SRE/SampleApp", "TotalRequests", "Service", "${ProjectName}-sample-app", "Environment", "${Environment}", { "stat": "Sum", "label": "Total Requests" } ],
+                  [ ".", "GoodRequests", ".", ".", ".", ".", { "stat": "Sum", "label": "Good Requests", "color": "#2ca02c" } ],
+                  [ ".", "BadRequests", ".", ".", ".", ".", { "stat": "Sum", "label": "Bad Requests (Errors)", "color": "#d62728" } ],
+                  [ ".", "FastRequests", ".", ".", ".", ".", { "stat": "Sum", "label": "Fast Requests (<=500ms)", "color": "#1f77b4" } ],
+                  [ ".", "SlowRequests", ".", ".", ".", ".", { "stat": "Sum", "label": "Slow Requests (>500ms)", "color": "#ff7f0e" } ]
+                ]
+              }
+            }
+          ]
+        }
+
+Outputs:
+  SampleAppFunctionName:
+    Description: Deployed Sample Lambda Function name
+    Value: !Ref SampleAppFunction
+    Export:
+      Name: !Sub '${ProjectName}-${Environment}-SampleAppFunctionName'
+
+  SampleAppFunctionArn:
+    Description: Deployed Sample Lambda Function ARN
+    Value: !GetAtt SampleAppFunction.Arn
+    Export:
+      Name: !Sub '${ProjectName}-${Environment}-SampleAppFunctionArn'
+
+  SloDashboardName:
+    Description: CloudWatch SLO Dashboard name
+    Value: !Ref SloDashboard
+
+  AvailFastBurnCompositeAlarmName:
+    Description: Critical Availability Fast Burn (14.4x) Composite Alarm name
+    Value: !Ref AvailFastBurnCompositeAlarm
+
+  AvailSlowBurnCompositeAlarmName:
+    Description: Warning Availability Slow Burn (6.0x) Composite Alarm name
+    Value: !Ref AvailSlowBurnCompositeAlarm
+
+  LatencyFastBurnCompositeAlarmName:
+    Description: Critical Latency Fast Burn (14.4x) Composite Alarm name
+    Value: !Ref LatencyFastBurnCompositeAlarm
