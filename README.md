@@ -25,17 +25,25 @@ Dự án xây dựng bộ mẫu giám sát (**Monitoring Template**) theo triế
 ```text
 .
 ├── infra/
-│   └── foundation.yaml            # CloudFormation template nền tảng (Tuần 1: S3 artifacts + SNS topic + Tags)
+│   ├── foundation.yaml            # CloudFormation nền tảng (Tuần 1: S3 artifacts + SNS topic + Exports)
+│   └── monitoring.yaml            # CloudFormation cốt lõi (Tuần 2: Lambda + Burn-rate Alarms + Dashboard v1)
 ├── scripts/
-│   └── validate_templates.py      # Script kiểm tra cú pháp CloudFormation & ràng buộc AWS Learner Lab (LabRole, Tags)
-├── src/                           # Mã nguồn Sample Lambda App & traffic generator (Tuần 2)
+│   ├── validate_templates.py      # Kiểm tra cú pháp CloudFormation, LabRole, Tags, Metric Math & Dashboard JSON
+│   └── run_week2_tests.sh         # Script gọi Lambda 3 kịch bản (normal/error/latency) trên AWS Learner Lab
+├── src/
+│   ├── sample_app.py              # Mã nguồn Sample Lambda App xuất CloudWatch EMF SLI metrics
+│   └── traffic_generator.py       # Công cụ sinh traffic & tiêm lỗi/độ trễ tuần tự (Python)
+├── tests/
+│   ├── test_sample_app.py         # Unit test kiểm chứng 3 chế độ normal/error/latency & cấu trúc EMF
+│   └── events/                    # Payload JSON mẫu để test trực tiếp trong AWS Lambda Console
 ├── docs/
 │   ├── architecture.drawio        # File sơ đồ kiến trúc mở trực tiếp bằng diagrams.net / draw.io
 │   ├── architecture.md            # Mô tả kiến trúc, sơ đồ Mermaid và phân tích thiết kế
 │   ├── slo-design-v1.md           # Tài liệu đặc tả SLI/SLO/Error Budget/Burn-rate (bản v1)
 │   └── week1-report.md            # Báo cáo tiến độ Tuần 1 kèm worklog, minh chứng & kế hoạch Tuần 2
 ├── evidence/
-│   └── week1/                     # 7 ảnh chụp minh chứng thực thi Tuần 1 (Account ID, Region, Thời gian)
+│   ├── week1/                     # 7 ảnh chụp minh chứng thực thi Tuần 1
+│   └── week2/                     # Ảnh chụp minh chứng thực thi Tuần 2 (Deploy, Test, Alarms, Dashboard, Cost)
 └── README.md
 ```
 
@@ -73,10 +81,42 @@ aws cloudformation deploy \
 ```
 
 ### Dọn dẹp tài nguyên khi kết thúc kiểm thử
+> **Lưu ý thứ tự xóa:** Phải xóa stack `sre-slo-monitoring` **trước**, sau đó mới xóa `sre-slo-foundation` (do `monitoring.yaml` đang `Fn::ImportValue` SNS Topic ARN từ `foundation.yaml`).
+
 ```bash
-# Xóa hết object trong S3 bucket trước khi xóa stack (nếu bucket có file)
+# 1. Xóa stack giám sát Tuần 2 trước
+aws cloudformation delete-stack --stack-name sre-slo-monitoring --region us-east-1
+aws cloudformation wait stack-delete-complete --stack-name sre-slo-monitoring --region us-east-1
+
+# 2. Xóa hết object trong S3 bucket trước khi xóa stack nền tảng (nếu bucket có file)
 aws s3 rm s3://<ARTIFACT_BUCKET_NAME> --recursive --region us-east-1
 
-# Xóa CloudFormation stack
+# 3. Xóa CloudFormation stack nền tảng Tuần 1
 aws cloudformation delete-stack --stack-name sre-slo-foundation --region us-east-1
+```
+
+---
+
+## 5. Triển khai Core Monitoring & Kiểm thử (Tuần 2)
+
+```bash
+# 1. Kiểm thử cục bộ template & unit test trước khi deploy
+python3 scripts/validate_templates.py
+python3 -m unittest discover -s tests -v
+
+# 2. Deploy stack giám sát Tuần 2 (yêu cầu stack sre-slo-foundation đã CREATE_COMPLETE)
+aws cloudformation deploy \
+  --region us-east-1 \
+  --stack-name sre-slo-monitoring \
+  --template-file infra/monitoring.yaml \
+  --parameter-overrides \
+    ProjectName=sre-slo-monitoring \
+    Owner="NguyenLeMinhHien-24110015" \
+    Environment=dev \
+  --tags Project=sre-slo-monitoring Owner="NguyenLeMinhHien-24110015" Environment=dev
+
+# 3. Chạy kiểm thử 3 kịch bản (Baseline -> Fault Injection -> Latency Injection)
+bash scripts/run_week2_tests.sh normal
+bash scripts/run_week2_tests.sh error
+bash scripts/run_week2_tests.sh latency
 ```
