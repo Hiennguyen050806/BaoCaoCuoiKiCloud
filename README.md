@@ -25,11 +25,15 @@ Dự án xây dựng bộ mẫu giám sát (**Monitoring Template**) theo triế
 ```text
 .
 ├── infra/
-│   ├── foundation.yaml            # CloudFormation nền tảng (Tuần 1: S3 artifacts + SNS topic + Exports)
-│   └── monitoring.yaml            # CloudFormation cốt lõi (Tuần 2: Lambda + Burn-rate Alarms + Dashboard v1)
+│   ├── foundation.yaml            # CloudFormation nền tảng (Tuần 1 & 3: S3 + AES256 + TLS Policy + SNS + Exports)
+│   └── monitoring.yaml            # CloudFormation cốt lõi (Tuần 2 & 3: SSM Config + Lambda + 9 Alarms + Dashboard v2)
 ├── scripts/
-│   ├── validate_templates.py      # Kiểm tra cú pháp CloudFormation, LabRole, Tags, Metric Math & Dashboard JSON
-│   └── run_week2_tests.sh         # Script gọi Lambda 3 kịch bản (normal/error/latency) trên AWS Learner Lab
+│   ├── validate_templates.py      # Kiểm tra cú pháp CloudFormation, LabRole, Tags, SSM, Metric Math & Dashboard JSON
+│   ├── deploy_all.sh              # Tự động deploy/rebuild toàn bộ 2 stack theo đúng thứ tự phụ thuộc (Tuần 3)
+│   ├── cleanup_all.sh             # Tự động dọn dẹp an toàn theo thứ tự ngược (monitoring -> foundation) (Tuần 3)
+│   ├── security_audit.sh          # Kiểm toán bảo mật & tuân thủ AWS Learner Lab trực tiếp trên AWS (Tuần 3)
+│   ├── run_week2_tests.sh         # Script gọi Lambda 3 kịch bản (normal/error/latency)
+│   └── run_week3_e2e.sh           # Script kiểm thử tích hợp end-to-end & phục hồi ALARM -> OK (Tuần 3)
 ├── src/
 │   ├── sample_app.py              # Mã nguồn Sample Lambda App xuất CloudWatch EMF SLI metrics
 │   └── traffic_generator.py       # Công cụ sinh traffic & tiêm lỗi/độ trễ tuần tự (Python)
@@ -40,11 +44,13 @@ Dự án xây dựng bộ mẫu giám sát (**Monitoring Template**) theo triế
 │   ├── architecture.drawio        # File sơ đồ kiến trúc mở trực tiếp bằng diagrams.net / draw.io
 │   ├── architecture.md            # Mô tả kiến trúc, sơ đồ Mermaid và phân tích thiết kế
 │   ├── slo-design-v1.md           # Tài liệu đặc tả SLI/SLO/Error Budget/Burn-rate (bản v1)
+│   ├── slo-documentation.md       # Chính sách SLO v2, Runbook phản ứng sự cố & Bảng kiểm toán bảo mật (Tuần 3)
 │   ├── week1-report.md            # Báo cáo tiến độ Tuần 1 kèm worklog, minh chứng & kế hoạch Tuần 2
 │   └── week2-report.md            # Báo cáo tiến độ Tuần 2 kèm kết quả kiểm thử AWS & 8 ảnh minh chứng
 ├── evidence/
 │   ├── week1/                     # 7 ảnh chụp minh chứng thực thi Tuần 1
-│   └── week2/                     # 8 ảnh chụp minh chứng thực thi Tuần 2 (Deploy, Test, Alarms, SNS, Dashboard, Cost)
+│   ├── week2/                     # 8 ảnh chụp minh chứng thực thi Tuần 2 (Deploy, Test, Alarms, SNS, Dashboard, Cost)
+│   └── week3/                     # 7 ảnh chụp minh chứng thực thi Tuần 3 (Rebuild, Security Audit, Recovery, Dashboard v2)
 └── README.md
 ```
 
@@ -120,4 +126,24 @@ aws cloudformation deploy \
 bash scripts/run_week2_tests.sh normal
 bash scripts/run_week2_tests.sh error
 bash scripts/run_week2_tests.sh latency
+```
+
+---
+
+## 6. Tự động hóa Rebuild, Kiểm toán Bảo mật & Kiểm thử Phục hồi (Tuần 3)
+
+```bash
+# 1. Tự động dựng/cập nhật toàn bộ 2 stack (Foundation + Monitoring v2 + SSM Config)
+bash scripts/deploy_all.sh
+
+# 2. Chạy kiểm toán bảo mật & tuân thủ AWS Learner Lab (8 kiểm tra tự động)
+bash scripts/security_audit.sh
+
+# 3. Kiểm thử tích hợp end-to-end & phục hồi ALARM -> OK (kèm email phục hồi SNS)
+bash scripts/run_week3_e2e.sh trigger
+bash scripts/run_week3_e2e.sh recover
+bash scripts/run_week3_e2e.sh status
+
+# 4. Dọn dẹp an toàn theo đúng thứ tự phụ thuộc (monitoring -> foundation)
+bash scripts/cleanup_all.sh
 ```
