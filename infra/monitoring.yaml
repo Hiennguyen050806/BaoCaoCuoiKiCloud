@@ -1,9 +1,9 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  Week 2 Core Observability-as-Code Stack for SRE SLO Monitoring on AWS Learner Lab.
-  Provisions a Sample Lambda Application (reusing LabRole, zero custom IAM), CloudWatch LogGroup,
-  Multi-Window Burn-rate Alarms (Metric Math + Composite Alarms wired to Week 1 SNS Topic via Fn::ImportValue),
-  and CloudWatch SLO Dashboard v1.
+  Week 2-3 Core Observability-as-Code Stack for SRE SLO Monitoring on AWS Learner Lab.
+  Provisions SSM Parameter Store SLO config, Sample Lambda Application (reusing LabRole, zero custom IAM),
+  CloudWatch LogGroup, Multi-Window Burn-rate Alarms (Metric Math + Composite Alarms wired to Week 1 SNS Topic
+  via Fn::ImportValue), and CloudWatch SLO Dashboard v2 (including Error Budget & Research SLI comparison).
 
 Metadata:
   AWS::CloudFormation::Interface:
@@ -66,6 +66,21 @@ Parameters:
     Description: Target response latency threshold in milliseconds for Latency SLI (default 500ms).
 
 Resources:
+  # 0. Centralized SLO Policy Configuration in AWS SSM Parameter Store (Week 3 Security & Config)
+  SloConfigParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/${ProjectName}/${Environment}/slo-config'
+      Type: String
+      Description: Centralized SLO targets, Error Budgets, and Multi-Window Burn-rate thresholds
+      Value: !Sub '{"service":"${ProjectName}-sample-app","environment":"${Environment}","availability_slo":99.9,"availability_error_budget":${AvailabilityErrorBudget},"latency_slo":99.0,"latency_error_budget":${LatencyErrorBudget},"latency_threshold_ms":${LatencyThresholdMs},"fast_burn_rate":14.4,"slow_burn_rate":6.0,"compliance_window_days":30}'
+      Tags:
+        Project: !Ref ProjectName
+        Owner: !Ref Owner
+        Environment: !Ref Environment
+        ManagedBy: CloudFormation
+        Phase: Week3-IntegrationSecurity
+
   # 1. CloudWatch LogGroup with 7-day retention (cost control on Learner Lab)
   SampleAppLogGroup:
     Type: AWS::Logs::LogGroup
@@ -102,6 +117,7 @@ Resources:
           ENVIRONMENT: !Ref Environment
           EMF_NAMESPACE: SRE/SampleApp
           SLO_LATENCY_THRESHOLD_MS: !Sub '${LatencyThresholdMs}'
+          SLO_CONFIG_PARAM: !Ref SloConfigParameter
           DEFAULT_MODE: normal
           DEFAULT_LATENCY_MS: '60'
       Code:
@@ -597,7 +613,7 @@ Resources:
           Value: Week2-CoreMonitoring
 
   # =========================================================================
-  # 5. CLOUDWATCH SLO DASHBOARD v1 (Observability-as-Code)
+  # 5. CLOUDWATCH SLO DASHBOARD v2 (Observability-as-Code + Research View)
   # =========================================================================
   SloDashboard:
     Type: AWS::CloudWatch::Dashboard
@@ -613,7 +629,7 @@ Resources:
               "width": 24,
               "height": 2,
               "properties": {
-                "markdown": "# Observability-as-Code: SRE SLO Dashboard (${Environment})\n**Availability SLO:** `99.9%` (Error Budget `0.1%` / 30d) | **Latency SLO:** `99.0% <= ${LatencyThresholdMs}ms` (Error Budget `1.0%` / 30d) | **Burn-rate Policy:** Fast Burn `14.4x` (1h & 5m, Critical) • Slow Burn `6.0x` (6h & 30m, Warning)"
+                "markdown": "# Observability-as-Code: SRE SLO Dashboard v2 (${Environment})\n**Availability SLO:** `99.9%` (Error Budget `0.1%` / 30d) | **Latency SLO:** `99.0% <= ${LatencyThresholdMs}ms` (Error Budget `1.0%` / 30d) | **Burn-rate:** Fast `14.4x` (1h & 5m) • Slow `6.0x` (6h & 30m) | **SSM Config:** `/${ProjectName}/${Environment}/slo-config`"
               }
             },
             {
@@ -738,6 +754,51 @@ Resources:
               "type": "metric",
               "x": 0,
               "y": 17,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Estimated 30-Day Error Budget Remaining (%) — 1h Window",
+                "region": "${AWS::Region}",
+                "view": "singleValue",
+                "period": 3600,
+                "metrics": [
+                  [ "AWS/Lambda", "Errors", "FunctionName", "${SampleAppFunction}", { "id": "ae", "stat": "Sum", "visible": false } ],
+                  [ "AWS/Lambda", "Invocations", "FunctionName", "${SampleAppFunction}", { "id": "ai", "stat": "Sum", "visible": false } ],
+                  [ { "expression": "IF(ai > 0, MAX([0, 100 - ((FILL(ae, 0) / ai) / ${AvailabilityErrorBudget}) / 7.2]), 100)", "label": "Avail Budget Remaining (%)", "id": "e_abudget", "color": "#2ca02c" } ],
+                  [ "SRE/SampleApp", "SlowRequests", "Service", "${ProjectName}-sample-app", "Environment", "${Environment}", { "id": "ls", "stat": "Sum", "visible": false } ],
+                  [ "SRE/SampleApp", "TotalRequests", "Service", "${ProjectName}-sample-app", "Environment", "${Environment}", { "id": "lt", "stat": "Sum", "visible": false } ],
+                  [ { "expression": "IF(lt > 0, MAX([0, 100 - ((FILL(ls, 0) / lt) / ${LatencyErrorBudget}) / 7.2]), 100)", "label": "Latency Budget Remaining (%)", "id": "e_lbudget", "color": "#1f77b4" } ]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12,
+              "y": 17,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Research Comparison: Infra Average Duration vs User-Centric Tail (p95 / p99)",
+                "region": "${AWS::Region}",
+                "view": "timeSeries",
+                "stacked": false,
+                "period": 300,
+                "metrics": [
+                  [ "AWS/Lambda", "Duration", "FunctionName", "${SampleAppFunction}", { "stat": "Average", "label": "Infra Avg Duration (ms)", "color": "#9467bd" } ],
+                  [ "...", { "stat": "p95", "label": "User-Centric p95 (ms)", "color": "#ff7f0e" } ],
+                  [ "...", { "stat": "p99", "label": "User-Centric p99 (ms)", "color": "#d62728" } ]
+                ],
+                "annotations": {
+                  "horizontal": [
+                    { "label": "SLO Threshold (${LatencyThresholdMs}ms)", "value": ${LatencyThresholdMs}, "color": "#d62728" }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0,
+              "y": 23,
               "width": 24,
               "height": 5,
               "properties": {
@@ -759,6 +820,10 @@ Resources:
         }
 
 Outputs:
+  SloConfigParameterName:
+    Description: SSM Parameter Store path containing centralized SLO configuration
+    Value: !Ref SloConfigParameter
+
   SampleAppFunctionName:
     Description: Deployed Sample Lambda Function name
     Value: !Ref SampleAppFunction

@@ -85,6 +85,25 @@ Resources:
         - Key: Phase
           Value: Week1-Foundation
 
+  # 1b. Enforce HTTPS/TLS in transit on S3 Artifacts Bucket (Week 3 Security Hardening)
+  ArtifactsBucketTlsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ArtifactsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ArtifactsBucket.Arn
+              - !Sub '${ArtifactsBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
   # 2. Foundation SNS Topic for CloudWatch SLO Burn-rate Alarms (used in Week 2-3)
   SloAlertTopic:
     Type: AWS::SNS::Topic

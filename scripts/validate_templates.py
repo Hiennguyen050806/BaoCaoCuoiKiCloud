@@ -34,6 +34,11 @@ TAGGABLE_RESOURCE_TYPES = {
     "AWS::Logs::LogGroup",
     "AWS::CloudWatch::Alarm",
     "AWS::CloudWatch::CompositeAlarm",
+    "AWS::SSM::Parameter",
+}
+
+MAP_TAG_RESOURCE_TYPES = {
+    "AWS::SSM::Parameter",
 }
 
 REQUIRED_TAGS = {"Project", "Owner"}
@@ -100,8 +105,18 @@ def validate_template(path: Path) -> list[str]:
             )
 
         if res_type in TAGGABLE_RESOURCE_TYPES:
-            tags = props.get("Tags", []) or []
-            tag_keys = {t.get("Key") for t in tags if isinstance(t, dict)}
+            tags = props.get("Tags")
+            if res_type in MAP_TAG_RESOURCE_TYPES:
+                if not isinstance(tags, dict):
+                    errors.append(
+                        f"{path}: Resource '{logical_id}' ({res_type}) must define Tags as a key-value map."
+                    )
+                    tag_keys = set()
+                else:
+                    tag_keys = set(tags.keys())
+            else:
+                tags_list = tags or []
+                tag_keys = {t.get("Key") for t in tags_list if isinstance(t, dict)}
             missing = REQUIRED_TAGS - tag_keys
             if missing:
                 errors.append(
