@@ -764,10 +764,12 @@ Resources:
                 "metrics": [
                   [ "AWS/Lambda", "Errors", "FunctionName", "${SampleAppFunction}", { "id": "ae", "stat": "Sum", "visible": false } ],
                   [ "AWS/Lambda", "Invocations", "FunctionName", "${SampleAppFunction}", { "id": "ai", "stat": "Sum", "visible": false } ],
-                  [ { "expression": "IF(ai > 0, MAX([0, 100 - ((FILL(ae, 0) / ai) / ${AvailabilityErrorBudget}) / 7.2]), 100)", "label": "Avail Budget Remaining (%)", "id": "e_abudget", "color": "#2ca02c" } ],
+                  [ { "expression": "100 - ((FILL(ae, 0) / ai) / ${AvailabilityErrorBudget}) / 7.2", "id": "e_araw", "visible": false } ],
+                  [ { "expression": "IF(ai > 0, IF(e_araw > 0, e_araw, 0), 100)", "label": "Avail Budget Remaining (%)", "id": "e_abudget", "color": "#2ca02c" } ],
                   [ "SRE/SampleApp", "SlowRequests", "Service", "${ProjectName}-sample-app", "Environment", "${Environment}", { "id": "ls", "stat": "Sum", "visible": false } ],
                   [ "SRE/SampleApp", "TotalRequests", "Service", "${ProjectName}-sample-app", "Environment", "${Environment}", { "id": "lt", "stat": "Sum", "visible": false } ],
-                  [ { "expression": "IF(lt > 0, MAX([0, 100 - ((FILL(ls, 0) / lt) / ${LatencyErrorBudget}) / 7.2]), 100)", "label": "Latency Budget Remaining (%)", "id": "e_lbudget", "color": "#1f77b4" } ]
+                  [ { "expression": "100 - ((FILL(ls, 0) / lt) / ${LatencyErrorBudget}) / 7.2", "id": "e_lraw", "visible": false } ],
+                  [ { "expression": "IF(lt > 0, IF(e_lraw > 0, e_lraw, 0), 100)", "label": "Latency Budget Remaining (%)", "id": "e_lbudget", "color": "#1f77b4" } ]
                 ]
               }
             },
