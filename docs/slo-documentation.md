@@ -50,7 +50,7 @@ Toàn bộ 9 alarms được khai báo dưới dạng mã trong `infra/monitorin
 
 | Hạng mục bảo mật | Biện pháp áp dụng bằng CloudFormation (IaC) | Cách kiểm toán tự động (`scripts/security_audit.sh`) |
 | :--- | :--- | :--- |
-| **IAM Least-Privilege / Learner Lab** | Không tạo mới bất kỳ `AWS::IAM::Role`/`User` nào; tái sử dụng `arn:aws:iam::<ACCOUNT_ID>:role/LabRole` | `aws lambda get-function-configuration` + `scripts/validate_templates.py` |
+| **IAM Least-Privilege / Learner Lab** | Không tạo mới bất kỳ `AWS::IAM::Role`/`User` nào; tái sử dụng động `!Sub 'arn:aws:iam::${AWS::AccountId}:role/LabRole'` trong template (tự phân giải theo Account ID khi deploy, không hard-code) | `aws lambda get-function-configuration` + `scripts/validate_templates.py` |
 | **Mã hóa dữ liệu lưu trữ (At Rest)** | S3 Bucket bật `SSEAlgorithm: AES256` & Versioning + Lifecycle xóa phiên bản cũ sau 30 ngày | `aws s3api get-bucket-encryption`, `get-bucket-versioning` |
 | **Mã hóa truyền tải (In Transit)** | S3 Bucket Policy `DenyInsecureTransport` chặn mọi truy cập không dùng HTTPS (`aws:SecureTransport: false`) | `aws s3api get-bucket-policy` |
 | **Chặn truy cập công khai** | S3 bật đủ 4 cờ `PublicAccessBlockConfiguration` (`true`) | `aws s3api get-public-access-block` |
@@ -59,7 +59,8 @@ Toàn bộ 9 alarms được khai báo dưới dạng mã trong `infra/monitorin
 
 ---
 
-## 5. So sánh Nghiên cứu: Infra SLI vs User-Centric SLI
-Widget #8 trên **CloudWatch SLO Dashboard v2** cho phép quan sát trực tiếp sự khác biệt giữa:
+## 5. Công thức Error Budget còn lại (30 ngày) & So sánh Nghiên cứu: Infra SLI vs User-Centric SLI
+- **Widget #7 (*Estimated 30-Day Error Budget Remaining %*):** Với cửa sổ tuân thủ 30 ngày = `720 giờ`, nếu hệ thống đốt Error Budget với tốc độ `BurnRate` trong 1 giờ thì lượng budget tiêu thụ là `BurnRate / 720` = `(BurnRate / 7.2)%`. Do đó công thức CloudWatch Metric Math trên Dashboard v2 là `MAX([0, 100 - BurnRate_1h / 7.2])` (ví dụ: ở mức Fast Burn `14.4x` trong 1 giờ sẽ tiêu thụ đúng `14.4 / 7.2 = 2.0%` ngân sách lỗi 30 ngày, còn lại `98.0%`).
+- **Widget #8 (*Research Comparison*):** Cho phép quan sát trực tiếp sự khác biệt giữa:
 - **SLI tầng hạ tầng (Lambda Average Duration):** Khi chỉ 10–20% request bị chậm (750ms) còn lại bình thường (60ms), giá trị trung bình (`Average`) vẫn nằm quanh ~130–200ms (**dưới ngưỡng 500ms**), dễ che giấu trải nghiệm kém của nhóm người dùng cuối.
 - **SLI hướng người dùng (`SRE/SampleApp` SlowRequests & `p95`/`p99` Tail Latency):** Ngay lập tức phản ánh chính xác tỷ lệ người dùng bị chậm (`p95`/`p99` nhảy lên `751ms > 500ms`), kích hoạt Burn-rate Alarm kịp thời trước khi cạn Error Budget.

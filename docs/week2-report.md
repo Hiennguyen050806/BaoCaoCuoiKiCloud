@@ -26,7 +26,7 @@
 ## 2. KIẾN TRÚC TRIỂN KHAI & SOURCE CODE TUẦN 2
 
 ### 2.1. Sample Serverless Application (`src/sample_app.py`)
-- Triển khai trên **AWS Lambda (Python 3.12, 128 MB)** tái sử dụng sẵn `arn:aws:iam::460825378395:role/LabRole` (không tạo mới IAM Role/User).
+- Triển khai trên **AWS Lambda (Python 3.12, 128 MB)** tái sử dụng sẵn `LabRole` thông qua tham chiếu động `!Sub 'arn:aws:iam::${AWS::AccountId}:role/LabRole'` trong template (không viết cứng Account ID; khi deploy trên tài khoản Learner Lab `460825378395` tự phân giải thành `arn:aws:iam::460825378395:role/LabRole`, không tạo mới IAM Role/User).
 - Xuất trực tiếp **CloudWatch Embedded Metric Format (EMF)** vào Namespace `SRE/SampleApp` (`Dimensions: [Service, Environment]`) gồm 6 custom metrics: `TotalRequests`, `GoodRequests`, `BadRequests`, `FastRequests`, `SlowRequests`, `RequestLatencyMs`.
 - Kiểm thử cục bộ: `python -m unittest discover -s tests -v` đạt **4/4 tests OK**; inline `ZipFile` trong `infra/monitoring.yaml` có dung lượng **3,102 / 4,096 bytes** và pass smoke test cả 3 chế độ.
 
