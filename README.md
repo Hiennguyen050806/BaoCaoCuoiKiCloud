@@ -46,7 +46,8 @@ Dự án xây dựng bộ mẫu giám sát (**Monitoring Template**) theo triế
 │   ├── slo-design-v1.md           # Tài liệu đặc tả SLI/SLO/Error Budget/Burn-rate (bản v1)
 │   ├── slo-documentation.md       # Chính sách SLO v2, Runbook phản ứng sự cố & Bảng kiểm toán bảo mật (Tuần 3)
 │   ├── week1-report.md            # Báo cáo tiến độ Tuần 1 kèm worklog, minh chứng & kế hoạch Tuần 2
-│   └── week2-report.md            # Báo cáo tiến độ Tuần 2 kèm kết quả kiểm thử AWS & 8 ảnh minh chứng
+│   ├── week2-report.md            # Báo cáo tiến độ Tuần 2 kèm kết quả kiểm thử AWS & 8 ảnh minh chứng
+│   └── week3-report.md            # Báo cáo tiến độ Tuần 3 kèm bảo mật, phục hồi ALARM->OK & 7 ảnh minh chứng
 ├── evidence/
 │   ├── week1/                     # 7 ảnh chụp minh chứng thực thi Tuần 1
 │   ├── week2/                     # 8 ảnh chụp minh chứng thực thi Tuần 2 (Deploy, Test, Alarms, SNS, Dashboard, Cost)
