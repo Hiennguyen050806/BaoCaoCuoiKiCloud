@@ -47,11 +47,15 @@ Dự án xây dựng bộ mẫu giám sát (**Monitoring Template**) theo triế
 │   ├── slo-documentation.md       # Chính sách SLO v2, Runbook phản ứng sự cố & Bảng kiểm toán bảo mật (Tuần 3)
 │   ├── week1-report.md            # Báo cáo tiến độ Tuần 1 kèm worklog, minh chứng & kế hoạch Tuần 2
 │   ├── week2-report.md            # Báo cáo tiến độ Tuần 2 kèm kết quả kiểm thử AWS & 8 ảnh minh chứng
-│   └── week3-report.md            # Báo cáo tiến độ Tuần 3 kèm bảo mật, phục hồi ALARM->OK & 7 ảnh minh chứng
+│   ├── week3-report.md            # Báo cáo tiến độ Tuần 3 kèm bảo mật, phục hồi ALARM->OK & 7 ảnh minh chứng
+│   ├── week4-report.md            # Báo cáo tiến độ Tuần 4 (Final Testing, Cost Audit, Cleanup & Demo)
+│   ├── final-report.md            # Báo cáo Tổng kết Phase 1 (9 chương + Appendix A 4 tuần & Appendix B AI)
+│   └── demo-and-defense-script.md # Kịch bản quay Demo Video (<= 10 phút) & 10 câu hỏi vấn đáp Authorship Check
 ├── evidence/
 │   ├── week1/                     # 7 ảnh chụp minh chứng thực thi Tuần 1
 │   ├── week2/                     # 8 ảnh chụp minh chứng thực thi Tuần 2 (Deploy, Test, Alarms, SNS, Dashboard, Cost)
-│   └── week3/                     # 7 ảnh chụp minh chứng thực thi Tuần 3 (Rebuild, Security Audit, Recovery, Dashboard v2)
+│   ├── week3/                     # 7 ảnh chụp minh chứng thực thi Tuần 3 (Rebuild, Security Audit, Recovery, Dashboard v2)
+│   └── week4/                     # 4 ảnh chụp minh chứng cuối kỳ Tuần 4 (Dashboard v2 fixed, Cost Explorer, Full Cleanup)
 └── README.md
 ```
 
@@ -148,3 +152,23 @@ bash scripts/run_week3_e2e.sh status
 # 4. Dọn dẹp an toàn theo đúng thứ tự phụ thuộc (monitoring -> foundation)
 bash scripts/cleanup_all.sh
 ```
+
+---
+
+## 7. Kiểm thử Tổng kết, Chi phí & Dọn dẹp Cuối kỳ (Tuần 4)
+
+```bash
+# 1. Xác minh bản vá Widget #7 (Error Budget Remaining %) & chạy E2E tổng thể
+bash scripts/deploy_all.sh
+bash scripts/security_audit.sh
+bash scripts/run_week3_e2e.sh trigger
+bash scripts/run_week3_e2e.sh recover
+
+# 2. Dọn dẹp sạch 100% cả 2 stack (monitoring -> S3 objects -> foundation) trước khi End Lab
+bash scripts/cleanup_all.sh --include-foundation
+aws cloudformation list-stacks --stack-status-filter CREATE_COMPLETE UPDATE_COMPLETE --region us-east-1
+```
+
+- **Báo cáo tổng kết Phase 1:** Xem [docs/final-report.md](docs/final-report.md)
+- **Kịch bản Demo Video (`<= 10 phút`) & Câu hỏi Vấn đáp:** Xem [docs/demo-and-defense-script.md](docs/demo-and-defense-script.md)
+- **Tổng chi phí thực tế cả 4 tuần:** **`$0.00`** trên AWS Learner Lab (`us-east-1`).

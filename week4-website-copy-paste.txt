@@ -1,0 +1,70 @@
+BÁO CÁO TIẾN ĐỘ TUẦN 4 & TỔNG KẾT PHASE 1 (28/12/2026 – 30/12/2026)
+Đề tài: Observability-as-Code: Dashboards, Alarms, and SLOs Defined in CloudFormation
+(Phase 1 — Tuần 4: Overall Testing, Cost Optimization, Resource Cleanup, Final Report & Demo)
+
+====================================================================
+1. THÔNG TIN THÀNH VIÊN & MÔI TRƯỜNG THỰC HIỆN
+====================================================================
+- Hình thức thực hiện: Cá nhân (1 sinh viên)
+- Thành viên: Nguyễn Lê Minh Hiển — MSSV: 24110015
+- Vai trò: Cloud Architect, Serverless/IaC Developer, DevSecOps & QA
+- Lớp học phần: 261CLCO332779_04
+- Giảng viên hướng dẫn: TS. Huỳnh Xuân Phụng
+- Tài khoản AWS Learner Lab: Account ID 4608-2537-8395 (460825378395) — Region: us-east-1 (US East - N. Virginia)
+
+====================================================================
+2. LINK REPOSITORY GITHUB CÔNG KHAI, COMMIT TUẦN 4 & DEMO VIDEO
+====================================================================
+- Public Repository: https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud
+- Branch chính: main
+- Demo Video (<= 10 phút): <DÁN_LINK_VIDEO_DEMO_CỦA_BẠN_VÀO_ĐÂY>
+
+Các commit thực hiện trong Tuần 4:
+1. Commit 709652e — Cập nhật sơ đồ kiến trúc cuối kỳ v2 (16 tài nguyên CloudFormation) & hướng dẫn kiểm thử/dọn dẹp cuối kỳ Tuần 4:
+   https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud/commit/709652e
+2. Commit bba85d5 — Báo cáo Tổng kết Phase 1 (docs/final-report.md — 9 chương + Appendix A/B) & Kịch bản Demo Video / 10 câu hỏi Vấn đáp Authorship Check:
+   https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud/commit/bba85d5
+3. Commit Tuần 4 (mới nhất trên branch main) — Báo cáo Tuần 4 (docs/week4-report.md), checklist minh chứng cuối kỳ (evidence/week4/README.md) & cập nhật README.md.
+
+Link nhanh các tài liệu tổng kết cuối kỳ:
+- Báo cáo Tổng kết Phase 1 (9 chương + Appendix A/B): https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud/blob/main/docs/final-report.md
+- Sơ đồ kiến trúc cuối kỳ v2 (draw.io + Markdown):
+  + https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud/blob/main/docs/architecture.drawio
+  + https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud/blob/main/docs/architecture.md
+- Kịch bản Demo Video (<= 10 phút) & Bộ câu hỏi Vấn đáp: https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud/blob/main/docs/demo-and-defense-script.md
+- Báo cáo Tuần 4 & Minh chứng cuối kỳ:
+  + https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud/blob/main/docs/week4-report.md
+  + https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud/tree/main/evidence/week4
+
+====================================================================
+3. TỔNG KẾT KẾT QUẢ PHASE 1 (4 TUẦN)
+====================================================================
+3.1. Hạ tầng Observability-as-Code hoàn chỉnh (16 tài nguyên CloudFormation)
+- Stack 1 (sre-slo-foundation): S3 Artifacts Bucket (AES256, Versioning, Block Public Access 4/4, Lifecycle 30 ngày) + S3 TLS-only BucketPolicy (DenyInsecureTransport) + SNS Alert Topic & Subscription (Export ARN).
+- Stack 2 (sre-slo-monitoring): SSM Parameter Store (/sre-slo-monitoring/dev/slo-config) + CloudWatch LogGroup (7 ngày retention) + Sample Lambda App (Python 3.12, tái sử dụng động !Sub 'arn:aws:iam::${AWS::AccountId}:role/LabRole', xuất 6 custom metrics qua CloudWatch EMF) + 6 Metric Math Alarms (FILL + Burn-rate 14.4x / 6.0x) + 3 Composite Alarms (AlarmActions + OKActions Fast Reset) + CloudWatch Dashboard v2 (9 widgets).
+
+3.2. Kiểm toán Bảo mật, Kiểm thử Tổng thể & Nghiên cứu SLI
+- Kiểm chứng tĩnh & Unit test: validate_templates.py PASS 2/2 templates; unittest PASS 4/4 tests.
+- Kiểm toán bảo mật trực tiếp trên AWS (scripts/security_audit.sh): đạt 8 PASSED, 0 FAILED.
+- Kiểm thử E2E & Fast Reset: kích hoạt thành công 9/9 alarms (Availability Burn-rate 125x, Latency Burn-rate 25x), nhận email [CRITICAL] và sau 5 phút chạy recover nhận email phục hồi OK: tự động qua Amazon SNS.
+- Kết quả nghiên cứu (Widget #8): chứng minh thực nghiệm Infra Avg Duration = 227.5ms (< 500ms, bỏ sót sự cố) trong khi User-Centric Tail Latency p95/p99 = 750.8ms (> 500ms), khẳng định ưu thế của User-Centric SLI.
+- Vá lỗi thực tế Widget #7 (Error Budget Remaining 30 ngày): thay MAX([0, TimeSeries]) bằng biểu thức IF lồng nhau trong infra/monitoring.yaml.
+
+3.3. Quản lý Chi phí & Dọn dẹp cuối kỳ
+- Tổng chi phí thực tế trong cả 4 tuần trên AWS Learner Lab (Account 4608-2537-8395, us-east-1): $0.00 (0 EC2, 0 EBS, 0 NAT Gateway, 0 Custom IAM).
+- Dọn dẹp tự động 100% tài nguyên bằng bash scripts/cleanup_all.sh --include-foundation theo đúng thứ tự phụ thuộc (monitoring -> làm rỗng S3 -> foundation) trước khi End Lab.
+
+====================================================================
+4. TỔNG HỢP NHẬT KÝ CÔNG VIỆC 4 TUẦN (APPENDIX A — WORKLOG)
+====================================================================
+- Tuần 1 (03–12/12/2026): 8.0h — Nghiên cứu dịch vụ, kiến trúc, SLO v1, triển khai sre-slo-foundation.
+- Tuần 2 (13–20/12/2026): 8.5h — Sample Lambda App (EMF), monitoring.yaml, 9 Alarms, Dashboard v1, kiểm thử 3 kịch bản.
+- Tuần 3 (21–27/12/2026): 8.5h — S3 TLS Policy, SSM Parameter, Dashboard v2, 4 script tự động hóa, Security Audit 8/8, Fast Reset OK:.
+- Tuần 4 (28–30/12/2026): 8.5h — Cập nhật sơ đồ kiến trúc v2, Final Report 9 chương, kịch bản Demo/Vấn đáp, kiểm thử Widget #7, Cost Audit & Cleanup cuối kỳ.
+- Tổng cộng 4 tuần: 33.5h (>= 8.0h/tuần ở cả 4 tuần).
+
+====================================================================
+5. KHAI BÁO SỬ DỤNG AI (APPENDIX B)
+====================================================================
+- Công cụ hỗ trợ: Antigravity (Gemini) hỗ trợ sinh khung CloudFormation YAML, bash automation scripts, cấu trúc báo cáo và kịch bản demo.
+- Tự kiểm chứng của sinh viên: Sinh viên tự chạy validate_templates.py, unittest, trực tiếp triển khai và kiểm thử toàn bộ trên AWS Learner Lab (Account 4608-2537-8395, us-east-1), tự phát hiện và sửa lỗi thực tế CloudWatch Metric Math (MAX -> IF lồng nhau), tự chụp minh chứng/quay Demo Video và nắm vững toàn bộ cấu hình/code để giải thích khi vấn đáp.
