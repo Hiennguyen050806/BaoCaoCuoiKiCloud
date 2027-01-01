@@ -11,6 +11,7 @@
 - **Sinh viên thực hiện:** **Nguyễn Lê Minh Hiển** — MSSV: **24110015** (Nhóm 1 sinh viên — làm độc lập toàn bộ kiến trúc, IaC, kiểm thử và tài liệu)
 - **Môi trường triển khai:** AWS Academy Learner Lab — Account ID `4608-2537-8395` (`460825378395`) — Region `us-east-1` (US East — N. Virginia)
 - **Mã nguồn công khai (GitHub):** https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud
+- **Demo Video (`<= 10 phút`):** https://drive.google.com/drive/folders/1FiwRhSr5m1CH_SJ3agIvlUORRDr46r0r
 - **Thời gian thực hiện:** 4 tuần (`03/12/2026 – 30/12/2026`, tổng thời lượng thực hiện `>= 33.0 giờ`)
 
 ---

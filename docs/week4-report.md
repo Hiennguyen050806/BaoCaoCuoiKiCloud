@@ -7,6 +7,7 @@
 - **Lớp học phần:** `261CLCO332779_04` | **GVHD:** TS. Huỳnh Xuân Phụng
 - **AWS Learner Lab:** Account ID `4608-2537-8395` (`460825378395`) — Region `us-east-1` (US East — N. Virginia)
 - **Public GitHub Repository:** https://github.com/Hiennguyen050806/BaoCaoCuoiKiCloud
+- **Demo Video (`<= 10 phút`):** https://drive.google.com/drive/folders/1FiwRhSr5m1CH_SJ3agIvlUORRDr46r0r
 - **Khung thời gian Tuần 4:** `28/12/2026 – 01/01/2027`
 
 ---
