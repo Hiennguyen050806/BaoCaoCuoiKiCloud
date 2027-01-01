@@ -147,7 +147,7 @@ Kết quả chạy thực tế `bash scripts/security_audit.sh` trên AWS CloudS
 | **3. Baseline (`normal`)** | Gọi Lambda mode `normal` (~60ms) | Xuất 6 EMF metrics vào `SRE/SampleApp`; 9/9 alarms ở trạng thái `OK` | **PASS** |
 | **4. Fault & Latency Injection (`trigger`)** | Tiêm lỗi 5xx + độ trễ ~750ms (`> 500ms`) | Availability Burn-rate đạt **`125x`** (`>> 14.4x`), Latency Burn-rate đạt **`25x`** (`>> 14.4x`); 9/9 alarms chuyển `ALARM`; nhận email `[CRITICAL]` từ SNS lúc `14:50` | **PASS** |
 | **5. Fast Reset Recovery (`recover`)** | Gửi 30 request `normal` sạch lỗi (~5 phút) | Alarm cửa sổ ngắn `5m` và Composite Alarm `latency-fast-burn-critical-dev` chuyển ngay về **`OK`** lúc `14:11:01 UTC` dù cửa sổ `1h` vẫn `ALARM`; nhận email phục hồi **`OK:`** trong Gmail lúc `21:11` | **PASS** |
-| **6. Dashboard v2 Widget #7 Fix (Tuần 4)** | Deploy bản vá `IF` lồng nhau + kiểm tra Widget #7 | *(Xác nhận bằng ảnh `evidence/week4/01-dashboard-v2-widget7-fixed.png`)* | **Sẵn sàng** |
+| **6. Dashboard v2 Widget #7 Fix (Tuần 4)** | Deploy bản vá `IF` lồng nhau + kiểm tra Widget #7 | Hết hoàn toàn lỗi `MAX` trên Dashboard v2; 4/6 Availability alarms kích hoạt (`Burn-rate = 71.43x`), Widget #8 đo được `Infra Avg = 156.39ms` vs `User-Centric p95/p99 = 740.09–749.84ms` (`evidence/week4/01-dashboard-v2-widget7-fixed.png`) | **PASS** |
 
 ### 6.2. Nghiên cứu: Lựa chọn SLI phản ánh sát trải nghiệm người dùng cuối
 - **Câu hỏi nghiên cứu (Research Question):** *Giữa chỉ số hạ tầng truyền thống (Lambda Average Duration) và chỉ số hướng người dùng (Tail Latency `p95`/`p99` kết hợp đếm tỷ lệ `SlowRequests > 500ms`), loại SLI nào phát hiện chính xác hơn sự suy giảm trải nghiệm người dùng cuối?*
@@ -167,7 +167,9 @@ Kết quả chạy thực tế `bash scripts/security_audit.sh` trên AWS CloudS
 | **Tuần 1** | CloudFormation `sre-slo-foundation` (S3 + SNS) | **`$0.00`** (`Used $0 of $50`) | Serverless, 0 EC2/EBS, kiểm tra Billing cuối phiên |
 | **Tuần 2** | Thêm `sre-slo-monitoring` (Lambda, 9 Alarms, Dashboard v1) | **`$0.00`** (`Forecast: $0.00`) | LogGroup retention 7 ngày, nằm trong Free Tier, xóa monitoring stack sau phiên test |
 | **Tuần 3** | Nâng cấp S3 TLS, SSM Parameter Store, Dashboard v2 | **`$0.00`** (`Forecast: $0.00`) | Dùng `cleanup_all.sh` tự động xóa stack cuối phiên |
-| **Tuần 4** | Final E2E Test, Cost Explorer Audit & Full Cleanup | **`$0.00`** *(xác nhận ở `evidence/week4/`)* | Chạy `cleanup_all.sh --include-foundation` xóa sạch 100% 2 stacks & S3 objects trước khi End Lab |
+| **Tuần 4** | Final E2E Test, EC2 Cost Benchmark (`9 × m5.large`), Billing Audit & Full Cleanup | **`$1.48`** *(Dec 2026 — EC2 benchmark; Serverless = `$0.00`; Jan 2027 MTD = `$0.00`)* | Terminate 9/9 EC2 + `cleanup_all.sh --include-foundation` xóa sạch 100% 2 stacks trước khi End Lab (`evidence/week4/02..04`) |
+
+- **Phân tích định lượng tối ưu chi phí (EC2 vs Serverless):** Trong phiên thực nghiệm Tuần 4 (`31/12/2026`), chỉ riêng việc vận hành cụm 9 instances EC2 `m5.large` trong chưa đầy 2 giờ đã tiêu tốn **`$1.48`** (`~2.96%` ngân sách `$50` của Learner Lab; tương đương `~$622/tháng` nếu chạy 24/7). Ngược lại, toàn bộ kiến trúc **Serverless Observability-as-Code** của dự án (Lambda + CloudWatch EMF + 9 Alarms + Dashboard v2 + SNS + S3 + SSM) duy trì chi phí **`$0.00`** xuyên suốt cả 4 tuần — chứng minh định lượng hiệu quả vượt trội về tối ưu chi phí.
 
 ### 7.2. Nguyên tắc tối ưu hóa chi phí áp dụng
 1. **Kiến trúc 100% Serverless (0 EC2, 0 NAT Gateway, 0 EBS):** Triệt tiêu hoàn toàn chi phí cố định theo giờ.

@@ -171,4 +171,4 @@ aws cloudformation list-stacks --stack-status-filter CREATE_COMPLETE UPDATE_COMP
 
 - **Báo cáo tổng kết Phase 1:** Xem [docs/final-report.md](docs/final-report.md)
 - **Kịch bản Demo Video (`<= 10 phút`) & Câu hỏi Vấn đáp:** Xem [docs/demo-and-defense-script.md](docs/demo-and-defense-script.md)
-- **Tổng chi phí thực tế cả 4 tuần:** **`$0.00`** trên AWS Learner Lab (`us-east-1`).
+- **Tổng chi phí thực tế cả 4 tuần:** **`$1.48`** trên AWS Learner Lab (`us-east-1`) — trong đó toàn bộ hệ thống **Serverless Observability-as-Code = `$0.00`**, còn **`$1.48`** phát sinh từ phiên thực nghiệm định lượng so sánh chi phí EC2 (`9 × m5.large`, đã Terminate sạch; MTD tháng 01/2027 = `$0.00`).

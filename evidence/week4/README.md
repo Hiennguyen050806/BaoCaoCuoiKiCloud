@@ -1,9 +1,10 @@
-# Minh chứng thực thi — Tuần 4 (Final Testing, Cost Explorer, Full Cleanup & Demo)
+# Minh chứng thực thi — Tuần 4 (Final Testing, Cost Benchmark, Full Cleanup & Demo)
 
-Thư mục này lưu **4 ảnh chụp toàn màn hình** từ phiên chạy cuối kỳ trên tài khoản AWS Learner Lab **`4608-2537-8395`** (`us-east-1` — US East / N. Virginia), thực hiện theo hướng dẫn tại `docs/HUONG-DAN-TU-LAM-TUAN-4.md`.
+Toàn bộ **5 ảnh chụp toàn màn hình** dưới đây được chụp trực tiếp từ tài khoản AWS Learner Lab **`4608-2537-8395`** (`us-east-1` — US East / N. Virginia) vào ngày **31/12/2026 – 01/01/2027**, giữ nguyên định dạng gốc không cắt sửa.
 
-## Danh sách 4 ảnh minh chứng Tuần 4
-1. `01-dashboard-v2-widget7-fixed.png` — CloudWatch Dashboard v2 (`sre-slo-monitoring-slo-dashboard-dev`, khung `1h`) xác nhận Widget #7 (*Estimated 30-Day Error Budget Remaining %*) hiển thị biểu đồ hợp lệ sau khi vá lỗi Metric Math `MAX([0, TimeSeries])` sang biểu thức `IF` lồng nhau (commit `387138e`), cùng Widget #8 (*Research Comparison*).
-2. `02-cost-explorer-final.png` — Màn hình **AWS Billing / Cost Explorer** (`4608-2537-8395`, `us-east-1`) xác nhận tổng chi phí cuối kỳ của dự án là **`$0.00`**.
-3. `03-final-cleanup-cloudshell.png` — AWS CloudShell chạy `bash scripts/cleanup_all.sh --include-foundation` (xóa `sre-slo-monitoring` → làm rỗng S3 Versioning bucket → xóa `sre-slo-foundation`) và `aws cloudformation list-stacks` xác nhận không còn active stack.
-4. `04-cloudformation-clean-console.png` — Màn hình AWS CloudFormation Console xác nhận danh sách active stacks trống sạch trước khi bấm **End Lab**.
+## Danh sách 5 ảnh minh chứng Tuần 4
+1. `00-ec2-cost-benchmark-running.jpg` — EC2 Instances (`4608-2537-8395`, `us-east-1a`, ngày `31/12/2026`) triển khai 9 instances `m5.large` (`sre-slo-cost-benchmark`, tuân thủ giới hạn `9/9 instances`, `18/32 vCPU`, `72/100 GiB EBS`, gắn đủ Mandatory Tags & `LabInstanceProfile`) phục vụ thực nghiệm định lượng so sánh chi phí EC2 vs Serverless.
+2. `01-dashboard-v2-widget7-fixed.png` — CloudWatch Dashboard v2 (`sre-slo-monitoring-slo-dashboard-dev`, ngày `31/12/2026`) xác nhận Widget #7 (*Estimated 30-Day Error Budget Remaining %*) đã khắc phục hoàn toàn lỗi Metric Math `MAX([0, TimeSeries])` bằng biểu thức `IF` lồng nhau (commit `387138e`); đồng thời hiển thị 4/6 Availability alarms kích hoạt đỏ (`Availability Burn-rate = 71.43x >> 14.4x`) và Widget #8 chứng minh `p99 = 749.8ms > 500ms`.
+3. `02-cost-explorer-final.jpg` — AWS **Billing and Cost Management Home** (`4608-2537-8395`, ngày `01/01/2027`) hiển thị biểu đồ **Cost breakdown by Service**: **`Last month's total cost (Dec 2026) = $1.48`** (phát sinh từ phiên thực nghiệm so sánh chi phí EC2 `m5.large`, trong khi toàn bộ stack Serverless Lambda/CloudWatch/SNS/S3/SSM = `$0.00`), **`Month-to-date cost (Jan 2027) = $0.00`** sau khi dọn dẹp sạch.
+4. `03-final-cleanup-cloudshell.png` — AWS CloudShell (`4608-2537-8395`, `us-east-1`, ngày `01/01/2027`) chạy `aws cloudformation list-stacks --stack-status-filter CREATE_COMPLETE UPDATE_COMPLETE --region us-east-1` xác nhận cả 2 stack dự án (`sre-slo-monitoring` và `sre-slo-foundation`) đã bị xóa sạch 100%, chỉ còn duy nhất stack hệ thống mặc định của Learner Lab (`c240753a6036346l19075451t1w460825378395`).
+5. `04-cloudformation-clean-console.png` — Màn hình **AWS CloudFormation → Stacks** (`4608-2537-8395`, `us-east-1`, ngày `01/01/2027`) xác nhận trực quan chỉ còn duy nhất stack hệ thống của Learner Lab, không còn bất kỳ tài nguyên dự án nào chạy ngầm trước khi bấm **End Lab**.
