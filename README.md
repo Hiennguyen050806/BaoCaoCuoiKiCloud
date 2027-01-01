@@ -49,8 +49,7 @@ Dự án xây dựng bộ mẫu giám sát (**Monitoring Template**) theo triế
 │   ├── week2-report.md            # Báo cáo tiến độ Tuần 2 kèm kết quả kiểm thử AWS & 8 ảnh minh chứng
 │   ├── week3-report.md            # Báo cáo tiến độ Tuần 3 kèm bảo mật, phục hồi ALARM->OK & 7 ảnh minh chứng
 │   ├── week4-report.md            # Báo cáo tiến độ Tuần 4 (Final Testing, Cost Audit, Cleanup & Demo)
-│   ├── final-report.md            # Báo cáo Tổng kết Phase 1 (9 chương + Appendix A 4 tuần & Appendix B AI)
-│   └── demo-and-defense-script.md # Kịch bản quay Demo Video (<= 10 phút) & 10 câu hỏi vấn đáp Authorship Check
+│   └── final-report.md            # Báo cáo Tổng kết Phase 1 (9 chương + Appendix A 4 tuần & Appendix B AI)
 ├── evidence/
 │   ├── week1/                     # 7 ảnh chụp minh chứng thực thi Tuần 1
 │   ├── week2/                     # 8 ảnh chụp minh chứng thực thi Tuần 2 (Deploy, Test, Alarms, SNS, Dashboard, Cost)
@@ -171,5 +170,4 @@ aws cloudformation list-stacks --stack-status-filter CREATE_COMPLETE UPDATE_COMP
 
 - **Báo cáo tổng kết Phase 1:** Xem [docs/final-report.md](docs/final-report.md)
 - **Demo Video (`<= 10 phút`):** [Google Drive — Demo Phase 1](https://drive.google.com/drive/folders/1FiwRhSr5m1CH_SJ3agIvlUORRDr46r0r)
-- **Kịch bản Demo Video (`<= 10 phút`) & Câu hỏi Vấn đáp:** Xem [docs/demo-and-defense-script.md](docs/demo-and-defense-script.md)
 - **Tổng chi phí thực tế cả 4 tuần:** **`$1.48`** trên AWS Learner Lab (`us-east-1`) — trong đó toàn bộ hệ thống **Serverless Observability-as-Code = `$0.00`**, còn **`$1.48`** phát sinh từ phiên thực nghiệm định lượng so sánh chi phí EC2 (`9 × m5.large`, đã Terminate sạch; MTD tháng 01/2027 = `$0.00`).
